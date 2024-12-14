@@ -1,0 +1,11 @@
+{
+  "name": "bbgm-moneyball",
+  "version": "0.1.0",
+  "description": "BBGM Moneyball Dashboard",
+  "private": true,
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  }
+}
