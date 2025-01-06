@@ -14,7 +14,14 @@ export function runMigrations(dbPath: string) {
   return db;
 }
 
-const sqlite = new Database(DEFAULT_DB_PATH);
-export const db = drizzle(sqlite, { schema });
+let _db: ReturnType<typeof drizzle> | null = null;
 
-export type DB = typeof db;
+export function getDb() {
+  if (!_db) {
+    const sqlite = new Database(DEFAULT_DB_PATH);
+    _db = drizzle(sqlite, { schema });
+  }
+  return _db;
+}
+
+export type DB = ReturnType<typeof drizzle>;
