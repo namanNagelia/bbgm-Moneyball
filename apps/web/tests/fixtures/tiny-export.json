@@ -1,9 +1,7 @@
 {
   "version": 72,
   "meta": {
-    "phaseText": "Regular Season",
-    "name": "Test League",
-    "exportedAt": "2027-01-15T00:00:00.000Z"
+    "name": "Test League"
   },
   "startingSeason": 2025,
   "gameAttributes": {
@@ -73,7 +71,6 @@
         {
           "tid": 0,
           "season": 2027,
-          "gp": 50,
           "gpHome": 25,
           "att": 19156,
           "cash": 15000000,
@@ -173,7 +170,6 @@
         {
           "tid": 1,
           "season": 2027,
-          "gp": 50,
           "gpHome": 25,
           "att": 19600,
           "cash": 8000000,
@@ -273,7 +269,6 @@
         {
           "tid": 2,
           "season": 2027,
-          "gp": 50,
           "gpHome": 25,
           "att": 20000,
           "cash": 5000000,
