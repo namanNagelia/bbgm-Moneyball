@@ -20,6 +20,17 @@ describe("parseExport", () => {
     expect(result.gameAttributes.season).toBe(2027);
     expect(result.gameAttributes.salaryCap).toBe(100_000_000);
     expect(result.version).toBe(72);
+
+    const p = result.players[0];
+    expect(p.born.year).toBe(1999);
+    expect(p.ratings[0].ovr).toBe(74);
+    expect(p.contract.amount).toBe(18500000);
+    expect(p.draft.year).toBe(2021);
+
+    const rookie = result.players.find(
+      (pl) => (pl as any).contract.rookie === true
+    );
+    expect(rookie).toBeDefined();
   });
 
   it("happy path — gzipped JSON", () => {

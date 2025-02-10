@@ -81,11 +81,13 @@ export const playerStatsRowSchema = z
 
 export type PlayerStatsRow = z.infer<typeof playerStatsRowSchema>;
 
-export const playerContractSchema = z.object({
-  amount: z.number(),
-  exp: z.number().int(),
-  rookie: z.literal(true).optional(),
-});
+export const playerContractSchema = z
+  .object({
+    amount: z.number(),
+    exp: z.number().int(),
+    rookie: z.literal(true).optional(),
+  })
+  .passthrough();
 
 export type PlayerContract = z.infer<typeof playerContractSchema>;
 
