@@ -195,6 +195,7 @@ export function writeSnapshot(
       const eligible = (player.stats ?? [])
         .filter((s) => !s.playoffs && s.season <= currentSeason)
         .sort((a, b) => b.season - a.season)
+        .filter((s, i, arr) => arr.findIndex((r) => r.season === s.season) === i)
         .slice(0, 2);
 
       for (const s of eligible) {

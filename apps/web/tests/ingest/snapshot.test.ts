@@ -153,4 +153,41 @@ describe("writeSnapshot", () => {
     const playerRows = db.select().from(schema.players).all();
     expect(playerRows).toHaveLength(0);
   });
+
+  it("dedup player_stats by season — mid-season trade with duplicate season rows", () => {
+    const db = makeDb();
+    const parsed = parseExport(readFileSync(FIXTURE_PATH));
+
+    const targetPlayer = parsed.players[0];
+    const duplicateStats = targetPlayer.stats.find(
+      (s) => s.season === 2027 && !s.playoffs
+    );
+    if (duplicateStats) {
+      targetPlayer.stats = [...targetPlayer.stats];
+      targetPlayer.stats.push({
+        ...duplicateStats,
+        tid: duplicateStats.tid === 0 ? 1 : 0,
+      });
+    }
+
+    expect(() =>
+      writeSnapshot(db, parsed, { sourceFilename: "test-dedup.json" })
+    ).not.toThrow();
+
+    const playerRow = db
+      .select()
+      .from(schema.players)
+      .where(eq(schema.players.bbgmPid, targetPlayer.pid))
+      .get();
+    expect(playerRow).toBeDefined();
+
+    const statsRows = db
+      .select()
+      .from(schema.playerStats)
+      .where(eq(schema.playerStats.playerId, playerRow!.id))
+      .all();
+
+    const season2027Stats = statsRows.filter((r) => r.season === 2027);
+    expect(season2027Stats).toHaveLength(1);
+  });
 });
