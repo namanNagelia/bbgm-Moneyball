@@ -3,21 +3,37 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import type { PlayerRow } from '@/lib/db/queries/players';
+import {
+  DataTable,
+  THead,
+  TBody,
+  TR,
+  TH,
+  TD,
+  PositionPill,
+  Pill,
+} from '@/components/ui';
 
-type SortKey = 'name' | 'age' | 'pos' | 'teamAbbr' | 'archetype' | 'ovr' | 'trueValue' | 'delta';
+type SortKey =
+  | 'name'
+  | 'age'
+  | 'pos'
+  | 'teamAbbr'
+  | 'archetype'
+  | 'ovr'
+  | 'trueValue';
 type SortDir = 'asc' | 'desc';
 
 interface Props {
   rows: PlayerRow[];
 }
 
+const FILTER_INPUT =
+  'border border-border bg-bg-deep px-3 py-1.5 font-mono text-xs text-text-primary placeholder:text-text-tertiary focus:border-cyan focus:outline-none transition-colors';
+
 function fmt(val: number | null, decimals = 1): string {
   if (val == null) return '—';
   return val.toFixed(decimals);
-}
-
-function fmtStr(val: string | null): string {
-  return val ?? '—';
 }
 
 export function PlayersTable({ rows }: Props) {
@@ -63,7 +79,8 @@ export function PlayersTable({ rows }: Props) {
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {
-      if (nameSearch && !r.name.toLowerCase().includes(nameSearch.toLowerCase())) return false;
+      if (nameSearch && !r.name.toLowerCase().includes(nameSearch.toLowerCase()))
+        return false;
       if (teamFilter && r.teamAbbr !== teamFilter) return false;
       if (posFilter && r.pos !== posFilter) return false;
       if (archetypeFilter && r.archetype !== archetypeFilter) return false;
@@ -74,49 +91,30 @@ export function PlayersTable({ rows }: Props) {
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
-      let av: string | number | null;
-      let bv: string | number | null;
-      switch (sortKey) {
-        case 'name':
-          av = a.name;
-          bv = b.name;
-          break;
-        case 'age':
-          av = a.age;
-          bv = b.age;
-          break;
-        case 'pos':
-          av = a.pos;
-          bv = b.pos;
-          break;
-        case 'teamAbbr':
-          av = a.teamAbbr;
-          bv = b.teamAbbr;
-          break;
-        case 'archetype':
-          av = a.archetype;
-          bv = b.archetype;
-          break;
-        case 'ovr':
-          av = a.ovr;
-          bv = b.ovr;
-          break;
-        case 'trueValue':
-          av = a.trueValue;
-          bv = b.trueValue;
-          break;
-        case 'delta':
-          av = a.delta;
-          bv = b.delta;
-          break;
-        default:
-          return 0;
-      }
+      const map: Record<SortKey, string | number | null> = {
+        name: a.name,
+        age: a.age,
+        pos: a.pos,
+        teamAbbr: a.teamAbbr,
+        archetype: a.archetype,
+        ovr: a.ovr,
+        trueValue: a.trueValue,
+      };
+      const mapB: Record<SortKey, string | number | null> = {
+        name: b.name,
+        age: b.age,
+        pos: b.pos,
+        teamAbbr: b.teamAbbr,
+        archetype: b.archetype,
+        ovr: b.ovr,
+        trueValue: b.trueValue,
+      };
+      const av = map[sortKey];
+      const bv = mapB[sortKey];
 
       if (av == null && bv == null) return 0;
       if (av == null) return 1;
       if (bv == null) return -1;
-
       if (typeof av === 'string' && typeof bv === 'string') {
         const cmp = av.localeCompare(bv);
         return sortDir === 'asc' ? cmp : -cmp;
@@ -126,169 +124,137 @@ export function PlayersTable({ rows }: Props) {
     });
   }, [filtered, sortKey, sortDir]);
 
-  const SortIndicator = ({ col }: { col: SortKey }) => {
-    if (sortKey !== col) return <span className="ml-1 opacity-30">↕</span>;
-    return <span className="ml-1">{sortDir === 'asc' ? '↑' : '↓'}</span>;
-  };
+  const SortIndicator = ({ col }: { col: SortKey }) =>
+    sortKey === col ? (
+      <span className="ml-1 text-cyan">{sortDir === 'asc' ? '↑' : '↓'}</span>
+    ) : (
+      <span className="ml-1 text-text-tertiary">↕</span>
+    );
 
-  const thClass =
-    'px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-text-secondary cursor-pointer select-none whitespace-nowrap hover:text-text-primary transition-colors';
+  const sortable = (col: SortKey, label: string, align: 'left' | 'right' | 'center' = 'left') => (
+    <TH
+      align={align}
+      onClick={() => handleSort(col)}
+      className="cursor-pointer select-none hover:text-cyan"
+    >
+      {label}
+      <SortIndicator col={col} />
+    </TH>
+  );
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 border border-border bg-surface/60 px-4 py-3">
         <input
           type="text"
           placeholder="Search name…"
           value={nameSearch}
           onChange={(e) => setNameSearch(e.target.value)}
-          className="rounded border border-border bg-surface px-3 py-1.5 text-sm text-text-primary placeholder-text-secondary/50 focus:border-accent focus:outline-none transition-colors"
+          className={FILTER_INPUT}
         />
-
         <select
           value={teamFilter}
           onChange={(e) => setTeamFilter(e.target.value)}
-          className="rounded border border-border bg-surface px-3 py-1.5 text-sm text-text-primary focus:border-accent focus:outline-none transition-colors"
+          className={FILTER_INPUT}
         >
           <option value="">All teams</option>
           {teams.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
+            <option key={t} value={t}>{t}</option>
           ))}
         </select>
-
         <select
           value={posFilter}
           onChange={(e) => setPosFilter(e.target.value)}
-          className="rounded border border-border bg-surface px-3 py-1.5 text-sm text-text-primary focus:border-accent focus:outline-none transition-colors"
+          className={FILTER_INPUT}
         >
           <option value="">All positions</option>
           {positions.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
+            <option key={p} value={p}>{p}</option>
           ))}
         </select>
-
         <select
           value={archetypeFilter}
           onChange={(e) => setArchetypeFilter(e.target.value)}
-          className="rounded border border-border bg-surface px-3 py-1.5 text-sm text-text-primary focus:border-accent focus:outline-none transition-colors"
+          className={FILTER_INPUT}
         >
           <option value="">All archetypes</option>
           {archetypes.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
+            <option key={a} value={a}>{a}</option>
           ))}
         </select>
-
-        <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer select-none">
+        <label className="flex select-none items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-text-secondary">
           <input
             type="checkbox"
             checked={faOnly}
             onChange={(e) => setFaOnly(e.target.checked)}
-            className="accent-accent"
+            className="h-3.5 w-3.5 accent-cyan"
           />
           FA only
         </label>
-
-        <span className="ml-auto text-xs text-text-secondary">
-          {sorted.length} of {rows.length}
+        <span className="ml-auto font-mono text-[11px] uppercase tracking-wider text-text-tertiary">
+          <span className="text-cyan">{sorted.length}</span> / {rows.length}
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border bg-surface">
-            <tr>
-              <th className={thClass} onClick={() => handleSort('name')}>
-                Name <SortIndicator col="name" />
-              </th>
-              <th className={thClass} onClick={() => handleSort('pos')}>
-                Pos <SortIndicator col="pos" />
-              </th>
-              <th className={thClass} onClick={() => handleSort('age')}>
-                Age <SortIndicator col="age" />
-              </th>
-              <th className={thClass} onClick={() => handleSort('teamAbbr')}>
-                Team <SortIndicator col="teamAbbr" />
-              </th>
-              <th className={thClass} onClick={() => handleSort('archetype')}>
-                Archetype <SortIndicator col="archetype" />
-              </th>
-              <th className={thClass} onClick={() => handleSort('ovr')}>
-                OVR <SortIndicator col="ovr" />
-              </th>
-              <th className={thClass} onClick={() => handleSort('trueValue')}>
-                True Value <SortIndicator col="trueValue" />
-              </th>
-              <th className={thClass} onClick={() => handleSort('delta')}>
-                &Delta; <SortIndicator col="delta" />
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-text-secondary">
-                  No players match the current filters.
-                </td>
-              </tr>
-            ) : (
-              sorted.map((row, i) => {
-                const deltaPos = row.delta != null && row.delta > 0;
-                const deltaNeg = row.delta != null && row.delta < 0;
-                return (
-                  <tr
-                    key={row.id}
-                    className={
-                      'border-b border-border/50 transition-colors hover:bg-surface/60 ' +
-                      (i % 2 === 1 ? 'bg-surface/40' : 'bg-background')
-                    }
+      <DataTable>
+        <THead>
+          <TR>
+            {sortable('name', 'Player')}
+            {sortable('pos', 'Pos', 'center')}
+            {sortable('teamAbbr', 'Team', 'center')}
+            {sortable('age', 'Age', 'right')}
+            {sortable('archetype', 'Archetype')}
+            {sortable('ovr', 'OVR', 'right')}
+            {sortable('trueValue', 'TV', 'right')}
+          </TR>
+        </THead>
+        <TBody>
+          {sorted.length === 0 ? (
+            <TR>
+              <TD colSpan={7} align="center" className="py-10 text-text-secondary">
+                No players match the current filters.
+              </TD>
+            </TR>
+          ) : (
+            sorted.map((row) => (
+              <TR key={row.id}>
+                <TD>
+                  <Link
+                    href={`/players/${row.bbgmPid}`}
+                    className="font-medium text-text-primary hover:text-cyan"
                   >
-                    <td className="px-3 py-2 font-medium text-text-primary">
-                      <Link
-                        href={`/players/${row.bbgmPid}`}
-                        className="hover:text-accent transition-colors"
-                      >
-                        {row.name}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2 text-text-secondary">{row.pos}</td>
-                    <td className="px-3 py-2 text-text-secondary">{row.age}</td>
-                    <td className="px-3 py-2 text-text-secondary">
-                      {fmtStr(row.teamAbbr)}
-                    </td>
-                    <td className="px-3 py-2 text-text-secondary">
-                      {fmtStr(row.archetype)}
-                    </td>
-                    <td className="px-3 py-2 tabular-nums text-text-primary">{row.ovr}</td>
-                    <td className="px-3 py-2 tabular-nums text-text-primary">
-                      {fmt(row.trueValue)}
-                    </td>
-                    <td
-                      className={
-                        'px-3 py-2 tabular-nums font-medium ' +
-                        (deltaPos
-                          ? 'text-green-400'
-                          : deltaNeg
-                          ? 'text-red-400'
-                          : 'text-text-secondary')
-                      }
-                    >
-                      {row.delta != null
-                        ? (row.delta > 0 ? '+' : '') + fmt(row.delta)
-                        : '—'}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                    {row.name}
+                  </Link>
+                </TD>
+                <TD align="center">
+                  <PositionPill pos={row.pos} />
+                </TD>
+                <TD align="center">
+                  {row.teamAbbr ? (
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-text-secondary">
+                      {row.teamAbbr}
+                    </span>
+                  ) : (
+                    <span className="text-text-tertiary">—</span>
+                  )}
+                </TD>
+                <TD align="right" mono className="text-text-secondary">{row.age}</TD>
+                <TD>
+                  {row.archetype ? (
+                    <Pill variant="outline">{row.archetype}</Pill>
+                  ) : (
+                    <span className="text-text-tertiary">—</span>
+                  )}
+                </TD>
+                <TD align="right" mono className="text-text-secondary">{row.ovr}</TD>
+                <TD align="right" mono className="text-text-primary">
+                  {fmt(row.trueValue)}
+                </TD>
+              </TR>
+            ))
+          )}
+        </TBody>
+      </DataTable>
     </div>
   );
 }

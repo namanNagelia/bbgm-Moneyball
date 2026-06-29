@@ -6,7 +6,7 @@ import {
   playerArchetype,
   teams,
 } from '../../ingest/schema';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 
 export interface ArchetypeSummary {
   name: string;
@@ -55,7 +55,7 @@ export function getArchetypeSummaries(snapshotId: number): ArchetypeSummary[] {
       teams,
       sql`${teams.snapshotId} = ${players.snapshotId} AND ${teams.bbgmTid} = ${players.tid}`
     )
-    .where(eq(players.snapshotId, snapshotId))
+    .where(and(eq(players.snapshotId, snapshotId), gte(players.tid, 0)))
     .all();
 
   const groupMap = new Map<string, typeof rows>();

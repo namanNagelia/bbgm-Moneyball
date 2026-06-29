@@ -7,7 +7,7 @@ import {
   teams,
   savedLineups,
 } from '../../ingest/schema';
-import { eq, desc, inArray, sql } from 'drizzle-orm';
+import { and, eq, gte, desc, inArray, sql } from 'drizzle-orm';
 
 export interface PlayerOption {
   id: number;
@@ -46,7 +46,7 @@ export async function getAllPlayersForLatestSnapshot(): Promise<PlayerOption[]> 
       teams,
       sql`${teams.snapshotId} = ${players.snapshotId} AND ${teams.bbgmTid} = ${players.tid}`
     )
-    .where(eq(players.snapshotId, snap.id))
+    .where(and(eq(players.snapshotId, snap.id), gte(players.tid, 0)))
     .orderBy(players.name)
     .all();
 
@@ -161,4 +161,17 @@ export function getLatestSnapshotIdForLineups(): number | null {
     .limit(1)
     .get();
   return row?.id ?? null;
+}
+
+export function getUserTidForSnapshot(snapshotId: number): number | null {
+  const db = getDb();
+  const row = db
+    .select({ rawMeta: snapshots.rawMeta })
+    .from(snapshots)
+    .where(eq(snapshots.id, snapshotId))
+    .get();
+  if (!row?.rawMeta) return null;
+  const raw = row.rawMeta as Record<string, unknown>;
+  const tid = raw.userTid;
+  return typeof tid === 'number' ? tid : null;
 }

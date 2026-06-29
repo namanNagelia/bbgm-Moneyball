@@ -9,6 +9,7 @@ import { eq, and, desc, asc, sql } from 'drizzle-orm';
 
 export interface DraftProspect {
   id: number;
+  bbgmPid: number;
   name: string;
   pos: string;
   age: number;
@@ -31,6 +32,7 @@ export async function getDraftProspects(
   const rows = db
     .select({
       id: players.id,
+      bbgmPid: players.bbgmPid,
       name: players.name,
       pos: players.pos,
       age: players.age,
@@ -78,6 +80,7 @@ export async function getDraftProspects(
 
   return rows.map((r) => ({
     id: r.id,
+    bbgmPid: r.bbgmPid,
     name: r.name,
     pos: r.pos,
     age: r.age,

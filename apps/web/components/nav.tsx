@@ -6,74 +6,105 @@ import { usePathname } from 'next/navigation';
 interface NavItem {
   href: string;
   label: string;
-  group: 'main' | 'data' | 'tools';
 }
 
-const NAV: NavItem[] = [
-  { href: '/',            label: 'Dashboard',   group: 'main' },
-  { href: '/import',      label: 'Import',      group: 'main' },
-  { href: '/players',     label: 'Players',     group: 'data' },
-  { href: '/teams',       label: 'Teams',       group: 'data' },
-  { href: '/free-agents', label: 'Free Agents', group: 'data' },
-  { href: '/draft',       label: 'Draft',       group: 'data' },
-  { href: '/archetypes',  label: 'Archetypes',  group: 'data' },
-  { href: '/lineups',     label: 'Lineups',     group: 'tools' },
-  { href: '/settings',    label: 'Settings',    group: 'tools' },
+const PRIMARY: NavItem[] = [
+  { href: '/',            label: 'Overview' },
+  { href: '/players',     label: 'Players' },
+  { href: '/teams',       label: 'Teams' },
+  { href: '/free-agents', label: 'Free Agents' },
+  { href: '/draft',       label: 'Draft' },
+  { href: '/archetypes',  label: 'Archetypes' },
+  { href: '/lineups',     label: 'Lineups' },
 ];
 
-const GROUPS: { key: NavItem['group']; label: string }[] = [
-  { key: 'main',  label: 'Main' },
-  { key: 'data',  label: 'Data' },
-  { key: 'tools', label: 'Tools' },
+const SECONDARY: NavItem[] = [
+  { href: '/import',   label: 'Import' },
+  { href: '/settings', label: 'Settings' },
 ];
 
-export function SideNav() {
-  const pathname = usePathname();
-
+export function TopNav() {
+  const pathname = usePathname() ?? '/';
   const isActive = (href: string) =>
-    href === '/' ? pathname === '/' : pathname?.startsWith(href) ?? false;
+    href === '/' ? pathname === '/' : pathname.startsWith(href);
 
   return (
-    <nav className="flex h-full w-56 shrink-0 flex-col gap-6 border-r border-border bg-surface px-4 py-6 text-sm">
-      <Link
-        href="/"
-        className="text-base font-semibold tracking-tight text-text-primary hover:text-accent transition-colors"
-      >
-        BBGM Moneyball
-      </Link>
+    <header className="sticky top-0 z-50 border-b border-border bg-bg/85 backdrop-blur">
+      <div className="mx-auto flex h-14 w-full max-w-[1400px] items-center gap-8 px-6 sm:px-10 lg:px-12">
+        <Link
+          href="/"
+          className="flex items-center gap-2 text-sm font-semibold text-text-primary hover:text-accent transition-colors"
+          aria-label="Home"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-6 w-6 items-center justify-center rounded-md border border-border-bright bg-surface-2 text-[11px] font-semibold text-accent"
+          >
+            M
+          </span>
+          BBGM Moneyball
+        </Link>
 
-      <div className="flex flex-col gap-6">
-        {GROUPS.map(({ key, label }) => {
-          const items = NAV.filter((item) => item.group === key);
+        <nav className="hidden flex-1 items-center gap-1 md:flex">
+          {PRIMARY.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={[
+                  'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-surface-2 text-text-primary'
+                    : 'text-text-secondary hover:bg-surface hover:text-text-primary',
+                ].join(' ')}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
+          {SECONDARY.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={[
+                  'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                  active
+                    ? 'bg-surface-2 text-text-primary'
+                    : 'text-text-secondary hover:bg-surface hover:text-text-primary',
+                ].join(' ')}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+      <nav className="flex overflow-x-auto border-t border-border px-6 py-2 md:hidden sm:px-10">
+        {PRIMARY.map((item) => {
+          const active = isActive(item.href);
           return (
-            <div key={key} className="flex flex-col gap-1">
-              <span className="mb-1 px-2 text-xs font-medium uppercase tracking-wider text-text-secondary opacity-60">
-                {label}
-              </span>
-              <ul className="flex flex-col gap-0.5">
-                {items.map((item) => {
-                  const active = isActive(item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className={[
-                          'block rounded-md px-2 py-1.5 transition-colors',
-                          active
-                            ? 'border-l-2 border-accent bg-background pl-[calc(0.5rem-2px)] text-text-primary'
-                            : 'text-text-secondary hover:text-text-primary',
-                        ].join(' ')}
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+            <Link
+              key={item.href}
+              href={item.href}
+              className={[
+                'whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium',
+                active ? 'text-text-primary' : 'text-text-secondary',
+              ].join(' ')}
+            >
+              {item.label}
+            </Link>
           );
         })}
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 }
+
+export const SideNav = TopNav;

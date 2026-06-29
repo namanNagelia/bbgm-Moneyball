@@ -1,22 +1,26 @@
 export const CHART_COLORS = {
-  cyan: '#22d3ee',
-  cyanBright: '#67e8f9',
-  cyanDim: '#0e7490',
-  amber: '#f8b736',
-  amberDim: '#b67d0d',
+  accent: '#6191fb',
+  accentBright: '#87afff',
+  accentDim: '#2c4a8a',
+  amber: '#d4a05c',
+  amberDim: '#6e5028',
 
   positive: '#4ade80',
-  negative: '#f87171',
+  negative: '#f17878',
 
-  bg: '#050b16',
-  surface: '#0c1828',
-  surface2: '#142339',
-  border: '#1e3658',
-  borderBright: '#2e5388',
-  textPrimary: '#eef2f8',
-  textSecondary: '#8aa0c4',
-  textTertiary: '#5a6f93',
+  bg: '#08090a',
+  surface: '#111213',
+  surface2: '#17181b',
+  border: '#25262b',
+  borderBright: '#3a3b41',
+  textPrimary: '#ededee',
+  textSecondary: '#9395a0',
+  textTertiary: '#5a5c66',
+
+  cyan: '#6191fb',
+  cyanBright: '#87afff',
+  cyanDim: '#2c4a8a',
 } as const;
 
-export const CHART_GRID = `${CHART_COLORS.border}88`;
-export const CHART_TICK = { fill: CHART_COLORS.textSecondary, fontSize: 10 };
+export const CHART_GRID = `${CHART_COLORS.border}`;
+export const CHART_TICK = { fill: CHART_COLORS.textSecondary, fontSize: 11 };

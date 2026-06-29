@@ -8,15 +8,8 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Cell,
 } from 'recharts';
-
-const COLORS = {
-  accent: '#4f8ef7',
-  textSecondary: '#9090a8',
-  border: '#2a2a35',
-  surface: '#18181f',
-} as const;
+import { CHART_COLORS, CHART_GRID } from './colors';
 
 export interface BarRatingItem {
   label: string;
@@ -39,40 +32,44 @@ export function BarRatings({ data, height = 400, max = 100 }: BarRatingsProps) {
         data={sorted}
         margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
       >
-        <CartesianGrid
-          horizontal={false}
-          stroke={`${COLORS.border}66`}
-        />
+        <CartesianGrid horizontal={false} stroke={CHART_GRID} />
         <XAxis
           type="number"
           domain={[0, max]}
-          tick={{ fill: COLORS.textSecondary, fontSize: 11 }}
-          axisLine={{ stroke: COLORS.border }}
+          tick={{ fill: CHART_COLORS.textTertiary, fontSize: 10 }}
+          axisLine={{ stroke: CHART_COLORS.border }}
           tickLine={false}
         />
         <YAxis
           type="category"
           dataKey="label"
           width={120}
-          tick={{ fill: COLORS.textSecondary, fontSize: 11 }}
+          tick={{
+            fill: CHART_COLORS.textSecondary,
+            fontSize: 11,
+          }}
           axisLine={false}
           tickLine={false}
         />
         <Tooltip
-          cursor={{ fill: `${COLORS.surface}cc` }}
+          cursor={{ fill: `${CHART_COLORS.surface2}aa` }}
           contentStyle={{
-            backgroundColor: COLORS.surface,
-            border: `1px solid ${COLORS.border}`,
-            borderRadius: 6,
-            color: COLORS.textSecondary,
+            backgroundColor: CHART_COLORS.surface2,
+            border: `1px solid ${CHART_COLORS.borderBright}`,
+            color: CHART_COLORS.textPrimary,
             fontSize: 12,
+            borderRadius: 6,
+          }}
+          labelStyle={{
+            color: CHART_COLORS.accent,
           }}
         />
-        <Bar dataKey="value" radius={[0, 3, 3, 0]}>
-          {sorted.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={COLORS.accent} />
-          ))}
-        </Bar>
+        <Bar
+          dataKey="value"
+          fill={CHART_COLORS.accent}
+          radius={[0, 2, 2, 0]}
+          barSize={14}
+        />
       </BarChart>
     </ResponsiveContainer>
   );

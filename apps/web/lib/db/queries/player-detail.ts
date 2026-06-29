@@ -8,7 +8,7 @@ import {
   playerStats,
   teams,
 } from '../../ingest/schema';
-import { eq, desc, sql } from 'drizzle-orm';
+import { and, eq, desc, sql } from 'drizzle-orm';
 import type { RawRatings } from '../../composites';
 
 export interface PlayerDetail {
@@ -54,6 +54,28 @@ export interface TrajectoryPoint {
   season: number;
   ovr: number;
   trueValue?: number;
+}
+
+export function resolveLatestPlayerIdByBbgmPid(bbgmPid: number): number | null {
+  const db = getDb();
+  const latest = db
+    .select({ id: snapshots.id })
+    .from(snapshots)
+    .orderBy(desc(snapshots.importedAt))
+    .limit(1)
+    .get();
+  if (!latest) return null;
+  const row = db
+    .select({ id: players.id })
+    .from(players)
+    .where(
+      and(
+        eq(players.snapshotId, latest.id),
+        eq(players.bbgmPid, bbgmPid),
+      ),
+    )
+    .get();
+  return row?.id ?? null;
 }
 
 export function getPlayerById(playerId: number): PlayerDetail | null {

@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
-import { ZodError } from "zod";
 import { parseExport, isGzipped } from "../../lib/ingest/parse.js";
 
 const FIXTURE_PATH = path.resolve(
@@ -22,10 +21,10 @@ describe("parseExport", () => {
     expect(result.version).toBe(72);
 
     const p = result.players[0];
-    expect(p.born.year).toBe(1999);
+    expect(p.born?.year).toBe(1999);
     expect(p.ratings[0].ovr).toBe(74);
-    expect(p.contract.amount).toBe(18500000);
-    expect(p.draft.year).toBe(2021);
+    expect(p.contract?.amount).toBe(18500000);
+    expect(p.draft?.year).toBe(2021);
 
     const rookie = result.players.find(
       (pl) => (pl as any).contract.rookie === true
@@ -58,16 +57,30 @@ describe("parseExport", () => {
     expect(() => parseExport(bad)).toThrow(SyntaxError);
   });
 
-  it("throws ZodError on schema violation (missing required fields)", () => {
+  it("throws on missing players[] array", () => {
     const invalid = Buffer.from(
-      JSON.stringify({ version: 1, gameAttributes: {} })
+      JSON.stringify({ version: 1, gameAttributes: { season: 2027 } })
     );
-    let thrown: unknown;
-    try {
-      parseExport(invalid);
-    } catch (err) {
-      thrown = err;
-    }
-    expect(thrown).toBeInstanceOf(ZodError);
+    expect(() => parseExport(invalid)).toThrow(/players/i);
+  });
+
+  it("throws on missing gameAttributes", () => {
+    const invalid = Buffer.from(
+      JSON.stringify({ version: 1, players: [] })
+    );
+    expect(() => parseExport(invalid)).toThrow(/gameAttributes/i);
+  });
+
+  it("defaults teams[] and draftPicks[] to empty arrays if missing", () => {
+    const minimal = Buffer.from(
+      JSON.stringify({
+        version: 1,
+        gameAttributes: { season: 2027 },
+        players: [],
+      })
+    );
+    const result = parseExport(minimal);
+    expect(result.teams).toEqual([]);
+    expect(result.draftPicks).toEqual([]);
   });
 });

@@ -6,3 +6,4 @@ export { DataTable, THead, TBody, TR, TH, TD } from './data-table';
 export { Delta } from './delta';
 export { EmptyState } from './empty-state';
 export { Button } from './button';
+export { InfoTooltip } from './info-tooltip';

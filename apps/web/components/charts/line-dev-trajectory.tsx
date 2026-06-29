@@ -10,14 +10,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-
-const COLORS = {
-  accent: '#4f8ef7',
-  accentHover: '#6ba3ff',
-  textSecondary: '#9090a8',
-  border: '#2a2a35',
-  surface: '#18181f',
-} as const;
+import { CHART_COLORS, CHART_GRID } from './colors';
 
 export interface DevTrajectoryPoint {
   season: number;
@@ -36,45 +29,51 @@ export function DevTrajectory({ data, height = 320 }: DevTrajectoryProps) {
 
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart
-        data={data}
-        margin={{ top: 8, right: 24, left: 8, bottom: 4 }}
-      >
-        <CartesianGrid stroke={`${COLORS.border}66`} strokeDasharray="3 3" />
+      <LineChart data={data} margin={{ top: 8, right: 24, left: 8, bottom: 4 }}>
+        <CartesianGrid stroke={CHART_GRID} strokeDasharray="2 4" />
         <XAxis
           dataKey="season"
           type="number"
           domain={['dataMin', 'dataMax']}
-          tick={{ fill: COLORS.textSecondary, fontSize: 11 }}
-          axisLine={{ stroke: COLORS.border }}
+          tick={{ fill: CHART_COLORS.textTertiary, fontSize: 10 }}
+          axisLine={{ stroke: CHART_COLORS.border }}
           tickLine={false}
           allowDecimals={false}
         />
         <YAxis
-          tick={{ fill: COLORS.textSecondary, fontSize: 11 }}
-          axisLine={{ stroke: COLORS.border }}
+          tick={{ fill: CHART_COLORS.textTertiary, fontSize: 10 }}
+          axisLine={{ stroke: CHART_COLORS.border }}
           tickLine={false}
         />
         <Tooltip
           contentStyle={{
-            backgroundColor: COLORS.surface,
-            border: `1px solid ${COLORS.border}`,
-            borderRadius: 6,
-            color: COLORS.textSecondary,
-            fontSize: 12,
+            backgroundColor: CHART_COLORS.surface2,
+            border: `1px solid ${CHART_COLORS.borderBright}`,
+            color: CHART_COLORS.textPrimary,
+            fontSize: 11,
+          }}
+          labelStyle={{
+            color: CHART_COLORS.cyan,
+            textTransform: 'uppercase',
+            letterSpacing: '0.12em',
           }}
         />
         <Legend
-          wrapperStyle={{ fontSize: 11, color: COLORS.textSecondary }}
+          wrapperStyle={{
+            fontSize: 10,
+            color: CHART_COLORS.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: '0.16em',
+          }}
         />
         {hasOvr && (
           <Line
             type="monotone"
             dataKey="ovr"
             name="OVR"
-            stroke={COLORS.accent}
+            stroke={CHART_COLORS.textSecondary}
             strokeWidth={2}
-            dot={{ r: 3, fill: COLORS.accent }}
+            dot={{ r: 3, fill: CHART_COLORS.textSecondary }}
             activeDot={{ r: 5 }}
             connectNulls={false}
           />
@@ -84,11 +83,10 @@ export function DevTrajectory({ data, height = 320 }: DevTrajectoryProps) {
             type="monotone"
             dataKey="trueValue"
             name="True Value"
-            stroke={COLORS.accentHover}
+            stroke={CHART_COLORS.cyan}
             strokeWidth={2}
-            strokeDasharray="5 3"
-            dot={{ r: 3, fill: COLORS.accentHover }}
-            activeDot={{ r: 5 }}
+            dot={{ r: 4, fill: CHART_COLORS.cyan, stroke: CHART_COLORS.cyanBright }}
+            activeDot={{ r: 6 }}
             connectNulls={false}
           />
         )}

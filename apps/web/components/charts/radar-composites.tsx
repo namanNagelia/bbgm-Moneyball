@@ -10,12 +10,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts';
-
-const COLORS = {
-  accent: '#4f8ef7',
-  textSecondary: '#9090a8',
-  border: '#2a2a35',
-} as const;
+import { CHART_COLORS, CHART_GRID, CHART_TICK } from './colors';
 
 export interface RadarPoint {
   label: string;
@@ -36,35 +31,47 @@ export function RadarComposites({
 }: RadarCompositesProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <RadarChart data={data}>
-        <PolarGrid stroke={`${COLORS.border}66`} />
+      <RadarChart data={data} outerRadius="78%">
+        <PolarGrid stroke={CHART_GRID} />
         <PolarAngleAxis
           dataKey="label"
-          tick={{ fill: COLORS.textSecondary, fontSize: 11 }}
+          tick={{ fill: CHART_COLORS.textSecondary, fontSize: 10 }}
         />
-        <PolarRadiusAxis
-          angle={90}
-          domain={[0, 1]}
-          tick={{ fill: COLORS.textSecondary, fontSize: 10 }}
-        />
+        <PolarRadiusAxis angle={90} domain={[0, 1]} tick={false} axisLine={false} />
         <Radar
           name="League avg"
           dataKey="leagueAvg"
-          stroke={COLORS.textSecondary}
-          fill={COLORS.textSecondary}
-          fillOpacity={0.15}
+          stroke={CHART_COLORS.textTertiary}
+          fill={CHART_COLORS.textTertiary}
+          fillOpacity={0.12}
+          strokeWidth={1}
         />
         <Radar
           name={playerName}
           dataKey="player"
-          stroke={COLORS.accent}
-          fill={COLORS.accent}
-          fillOpacity={0.35}
+          stroke={CHART_COLORS.cyan}
+          fill={CHART_COLORS.cyan}
+          fillOpacity={0.28}
+          strokeWidth={2}
         />
         <Legend
-          wrapperStyle={{ fontSize: 11, color: COLORS.textSecondary }}
+          wrapperStyle={{
+            fontSize: 10,
+            color: CHART_COLORS.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: '0.16em',
+          }}
         />
-        <Tooltip />
+        <Tooltip
+          contentStyle={{
+            background: CHART_COLORS.surface2,
+            border: `1px solid ${CHART_COLORS.borderBright}`,
+            color: CHART_COLORS.textPrimary,
+            fontSize: 11,
+          }}
+          labelStyle={{ color: CHART_COLORS.cyan, textTransform: 'uppercase', letterSpacing: '0.12em' }}
+          cursor={false}
+        />
       </RadarChart>
     </ResponsiveContainer>
   );

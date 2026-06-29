@@ -8,200 +8,165 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.archetype import (
+    ARCHETYPE_COMPOSITES,
+    COMPOSITE_TO_ARCHETYPE,
     RULES_VERSION,
-    assign,
-    evaluate_rule,
+    assign_by_leading_composite,
+    compute_league_averages,
+    router,
 )
 from app.composites import compute_composites
-from app.models import RatingsRow
+from app.models import Composites, RatingsRow
 
 
-def _ratings(**overrides: int | float) -> RatingsRow:
-    defaults: dict[str, int | float] = dict(
+def _ratings(**overrides) -> RatingsRow:
+    defaults = dict(
         player_id=1,
-        hgt=50,
-        stre=50,
-        spd=50,
-        jmp=50,
-        endu=50,
-        ins=50,
-        dnk=50,
-        ft=50,
-        fg=50,
-        tp=50,
-        oiq=50,
-        diq=50,
-        drb=50,
-        pss=50,
-        reb=50,
-        ovr=50,
-        pot=50,
-        fuzz=0.0,
+        hgt=50, stre=50, spd=50, jmp=50, endu=50,
+        ins=50, dnk=50, ft=50, fg=50, tp=50,
+        oiq=50, diq=50, drb=50, pss=50, reb=50,
+        ovr=50, pot=50, fuzz=0.0,
     )
     defaults.update(overrides)
-    return RatingsRow(**defaults)  # type: ignore[arg-type]
+    return RatingsRow(**defaults)
 
 
-def _load_migration_sql() -> str:
-    sql_path = (
-        Path(__file__).resolve().parents[3]
-        / "apps/web/drizzle/0000_chilly_jean_grey.sql"
-    )
-    raw = sql_path.read_text()
-    return raw.replace("--> statement-breakpoint", "")
-
-
-def _seed_db(conn: sqlite3.Connection) -> None:
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;")
-
-    for stmt in _load_migration_sql().split(";"):
-        stmt = stmt.strip()
-        if stmt:
-            conn.execute(stmt)
-
-    conn.execute(
-        "INSERT INTO snapshots(id, season, imported_at, source_filename, raw_meta) "
-        "VALUES(1, 2024, '2024-01-01T00:00:00', 'test.json', '{}')"
-    )
-
-    players = [
-        (1, 101, "Alice Alvarado", "SF", 1, 25, 1999, 5000000.0, 2026, 2021),
-        (2, 102, "Bob Barnes", "C", 1, 28, 1996, 8000000.0, 2026, 2018),
-        (3, 103, "Carl Chen", "PG", 1, 23, 2001, 3000000.0, 2027, 2023),
-    ]
-    conn.executemany(
-        "INSERT INTO players(id, snapshot_id, bbgm_pid, name, pos, tid, age, "
-        "born_year, contract_amount, contract_exp, draft_year) "
-        "VALUES(?,1,?,?,?,?,?,?,?,?,?)",
-        players,
-    )
-
-    ratings = [
-        (1, 75, 60, 65, 60, 60, 50, 55, 60, 60, 78, 60, 72, 55, 55, 55, 70, 72, 0.0),
-        (2, 90, 80, 50, 75, 60, 70, 60, 55, 55, 55, 60, 80, 50, 50, 80, 75, 78, 0.0),
-        (3, 50, 50, 70, 55, 60, 50, 55, 60, 55, 55, 75, 55, 78, 82, 55, 68, 70, 0.0),
-    ]
-    conn.executemany(
-        "INSERT INTO player_ratings(player_id,hgt,stre,spd,jmp,endu,ins,dnk,ft,fg,tp,"
-        "oiq,diq,drb,pss,reb,ovr,pot,fuzz) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        ratings,
-    )
-    conn.commit()
-
-
-def test_three_and_d_wing_assignment() -> None:
-    r = _ratings(tp=78, diq=72, hgt=75)
-    comp = compute_composites(r)
-    primary, _secondary, conf = assign(r, comp, "SF")
-    assert primary == "3&D Wing"
-    assert conf > 0.0
-
-
-def test_rim_protector_assignment() -> None:
-    r = _ratings(hgt=95, jmp=88, diq=95)
-    comp = compute_composites(r)
-    assert comp.blocking >= 0.65, f"blocking={comp.blocking} below 0.65"
-    primary, _secondary, conf = assign(r, comp, "C")
-    assert primary == "Rim Protector"
-    assert conf > 0.0
-
-
-def test_floor_general_assignment() -> None:
-    r = _ratings(pss=82, oiq=75, drb=78)
-    comp = compute_composites(r)
-    primary, _secondary, conf = assign(r, comp, "PG")
-    assert primary == "Floor General"
-    assert conf > 0.0
-
-
-def test_glass_cleaner_assignment() -> None:
-    r = _ratings(reb=85, hgt=78)
-    comp = compute_composites(r)
-    primary, _secondary, conf = assign(r, comp, "PF")
-    assert primary == "Glass Cleaner"
-    assert conf > 0.0
-
-
-def test_dual_match_higher_confidence_wins() -> None:
-    r = _ratings(tp=72, diq=95, hgt=70, spd=90)
-    comp = compute_composites(r)
-    primary, secondary, conf = assign(r, comp, "SG")
-    assert primary is not None
-    assert secondary is not None
-    assert {primary, secondary} == {"3&D Wing", "Lockdown Perimeter"}
-    from app.archetype import RULES
-    rule_map = {rule.name: rule for rule in RULES}
-    _matched_3d, conf_3d = evaluate_rule(rule_map["3&D Wing"], r, comp, "SG")
-    _matched_lp, conf_lp = evaluate_rule(rule_map["Lockdown Perimeter"], r, comp, "SG")
-    assert _matched_3d and _matched_lp
-    if conf_lp > conf_3d:
-        assert primary == "Lockdown Perimeter"
-        assert secondary == "3&D Wing"
-    else:
-        assert primary == "3&D Wing"
-        assert secondary == "Lockdown Perimeter"
-
-
-def test_fallback_to_position_when_no_match() -> None:
-    r = _ratings(
-        hgt=40, stre=40, spd=40, jmp=40, endu=40, ins=40,
-        dnk=40, ft=40, fg=40, tp=40, oiq=40, diq=40,
-        drb=40, pss=40, reb=40,
-    )
-    comp = compute_composites(r)
-    primary, secondary, conf = assign(r, comp, "SG")
-    assert primary == "Backup Guard"
-    assert secondary is None
-    assert conf == 0.0
+def _baseline_avg() -> dict[str, float]:
+    return {name: 0.5 for name in ARCHETYPE_COMPOSITES}
 
 
 def test_rules_version_is_stamped() -> None:
-    assert RULES_VERSION == "v1"
+    assert RULES_VERSION.startswith("v")
 
 
-@pytest.fixture()
-def db_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    db_file = tmp_path / "test_league.db"
-    conn = sqlite3.connect(str(db_file))
-    _seed_db(conn)
-    conn.close()
-    monkeypatch.setenv("BBGM_DB_PATH", str(db_file))
-    return db_file
+def test_archetype_composites_are_subset_of_composites_model() -> None:
+    composite_fields = set(Composites.model_fields.keys())
+    for name in ARCHETYPE_COMPOSITES:
+        assert name in composite_fields, f"{name} not in Composites model"
 
 
-@pytest.fixture()
-def test_client(db_path: Path) -> TestClient:  # noqa: ARG001
-    from app.archetype import router
+def test_three_point_specialist_gets_sharpshooter() -> None:
+    comp = compute_composites(_ratings(tp=90, oiq=70))
+    primary, _, conf = assign_by_leading_composite(comp, _baseline_avg())
+    assert primary == "Sharpshooter"
+    assert conf > 0
 
+
+def test_big_assignment_lands_on_big_archetype() -> None:
+    comp = compute_composites(
+        _ratings(hgt=95, stre=85, diq=90, jmp=88, reb=80)
+    )
+    primary, _, _ = assign_by_leading_composite(comp, _baseline_avg())
+    assert primary in {"Rim Protector", "Shot Blocker", "Glass Cleaner"}
+
+
+def test_floor_general_assignment() -> None:
+    comp = compute_composites(
+        _ratings(pss=95, oiq=88, drb=85, spd=70)
+    )
+    primary, _, _ = assign_by_leading_composite(comp, _baseline_avg())
+    assert primary == "Floor General"
+
+
+def test_baseline_player_still_gets_a_label() -> None:
+    comp = compute_composites(_ratings())
+    primary, _, _ = assign_by_leading_composite(comp, _baseline_avg())
+    assert primary != ""
+    assert primary in COMPOSITE_TO_ARCHETYPE.values()
+
+
+def test_league_averages_are_in_range() -> None:
+    composites = [compute_composites(_ratings()) for _ in range(5)]
+    avgs = compute_league_averages(composites)
+    assert set(avgs.keys()) == set(ARCHETYPE_COMPOSITES)
+    for v in avgs.values():
+        assert 0.0 <= v <= 1.0
+
+
+@pytest.fixture
+def temp_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    db_path = tmp_path / "league.db"
+    migration_path = (
+        Path(__file__).resolve().parents[2]
+        / "web"
+        / "drizzle"
+        / "0000_chilly_jean_grey.sql"
+    )
+    sql = migration_path.read_text()
+    conn = sqlite3.connect(str(db_path))
+    try:
+        for stmt in sql.split("--> statement-breakpoint"):
+            s = stmt.strip()
+            if s:
+                conn.executescript(s)
+        conn.execute(
+            "INSERT INTO snapshots(id, season, imported_at, source_filename, raw_meta) "
+            "VALUES(1, 2027, '2026-06-27T00:00:00Z', 'test.json', "
+            "'{\"cap\":100000000,\"season\":2027,\"phase\":1}')"
+        )
+        players_data = [
+            (1, 101, "Shooter Sam", "SF", 0),
+            (2, 102, "Big Bert",    "C",  0),
+            (3, 103, "Pass Paul",   "PG", 0),
+        ]
+        for pid, bbgm_pid, name, pos, tid in players_data:
+            conn.execute(
+                "INSERT INTO players(id, snapshot_id, bbgm_pid, name, pos, tid, age, "
+                "born_year, contract_amount, contract_exp, draft_year, jersey_number, "
+                "injury_json, awards_json) "
+                "VALUES(?, 1, ?, ?, ?, ?, 25, 2002, 10000000, 2030, 2023, NULL, NULL, '[]')",
+                (pid, bbgm_pid, name, pos, tid),
+            )
+        ratings_data = [
+            (1, 70, 60, 70, 65, 60, 50, 60, 80, 75, 90, 75, 60, 60, 50, 50, 75, 75, 0.0),
+            (2, 95, 85, 50, 80, 60, 75, 75, 50, 60, 30, 60, 90, 40, 40, 90, 80, 80, 0.0),
+            (3, 65, 55, 80, 65, 70, 50, 60, 80, 70, 65, 88, 60, 85, 95, 40, 75, 80, 0.0),
+        ]
+        for vals in ratings_data:
+            conn.execute(
+                "INSERT INTO player_ratings(player_id, hgt, stre, spd, jmp, endu, ins, dnk, "
+                "ft, fg, tp, oiq, diq, drb, pss, reb, ovr, pot, fuzz) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                vals,
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    monkeypatch.setenv("BBGM_DB_PATH", str(db_path))
+    return db_path
+
+
+def test_endpoint_populates_player_archetype(temp_db: Path) -> None:
     app = FastAPI()
     app.include_router(router)
-    return TestClient(app)
+    client = TestClient(app)
 
-
-def test_endpoint_populates_player_archetype(
-    test_client: TestClient, db_path: Path
-) -> None:
-    response = test_client.post("/archetype/assign", params={"snapshot_id": 1})
-    assert response.status_code == 200, response.text
-    body = response.json()
+    res = client.post("/archetype/assign?snapshot_id=1")
+    assert res.status_code == 200
+    body = res.json()
     assert body["ok"] is True
-    assert body["snapshot_id"] == 1
     assert body["count"] == 3
     assert body["rules_version"] == RULES_VERSION
 
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(temp_db))
     conn.row_factory = sqlite3.Row
-    rows = conn.execute("SELECT * FROM player_archetype").fetchall()
-    conn.close()
+    try:
+        rows = conn.execute(
+            'SELECT player_id, "primary", secondary, confidence, rules_version '
+            "FROM player_archetype ORDER BY player_id"
+        ).fetchall()
+        assert len(rows) == 3
+        labels = {r["player_id"]: r["primary"] for r in rows}
+        assert labels[1] == "Sharpshooter"
+        assert labels[3] == "Floor General"
+        assert labels[2] in {"Rim Protector", "Glass Cleaner", "Shot Blocker"}
+    finally:
+        conn.close()
 
-    assert len(rows) == 3
-    for row in rows:
-        assert row["rules_version"] == RULES_VERSION
-        assert row["primary"] is not None
-        assert 0.0 <= row["confidence"] <= 1.0
 
-
-def test_endpoint_404_on_missing_snapshot(test_client: TestClient) -> None:
-    response = test_client.post("/archetype/assign", params={"snapshot_id": 9999})
-    assert response.status_code == 404
+def test_endpoint_404_on_missing_snapshot(temp_db: Path) -> None:
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    res = client.post("/archetype/assign?snapshot_id=999")
+    assert res.status_code == 404

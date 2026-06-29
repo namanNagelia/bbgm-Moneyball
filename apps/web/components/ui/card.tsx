@@ -8,40 +8,14 @@ interface CardProps {
   stripeColor?: string;
 }
 
-const STRIPE_COLORS: Record<string, string> = {
-  cyan: 'var(--color-cyan)',
-  amber: 'var(--color-amber)',
-  positive: 'var(--color-positive)',
-  negative: 'var(--color-negative)',
-};
-
-export function Card({
-  children,
-  className = '',
-  glow = false,
-  stripe,
-  stripeColor,
-}: CardProps) {
-  const resolvedStripe =
-    stripeColor ?? (stripe ? STRIPE_COLORS[stripe] ?? stripe : undefined);
-
+export function Card({ children, className = '' }: CardProps) {
   return (
     <div
       className={[
-        'relative overflow-hidden border border-border bg-surface/70 backdrop-blur-sm',
-        glow ? 'glow-cyan-subtle' : '',
+        'rounded-lg border border-border bg-surface',
         className,
       ].join(' ')}
     >
-      {resolvedStripe && (
-        <div
-          aria-hidden="true"
-          className="absolute left-0 top-0 h-full w-[3px]"
-          style={{
-            background: `linear-gradient(to bottom, ${resolvedStripe}, transparent)`,
-          }}
-        />
-      )}
       {children}
     </div>
   );
@@ -57,7 +31,7 @@ export function CardHeader({
   return (
     <div
       className={[
-        'flex items-center justify-between border-b border-border/60 px-5 py-3',
+        'flex items-center justify-between border-b border-border px-5 py-3',
         className,
       ].join(' ')}
     >
@@ -76,7 +50,7 @@ export function CardTitle({
   return (
     <h3
       className={[
-        'font-display text-[13px] font-semibold uppercase tracking-[0.18em] text-text-primary',
+        'text-sm font-semibold text-text-primary',
         className,
       ].join(' ')}
     >

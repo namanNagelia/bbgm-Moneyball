@@ -1,5 +1,6 @@
 import { getLatestSnapshotId, getPlayersForSnapshot } from '@/lib/db/queries/players';
 import { PlayersTable } from './players-table';
+import { PageHeading, EmptyState } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,25 +8,25 @@ export default function PlayersPage() {
   const sid = getLatestSnapshotId();
   if (sid == null) {
     return (
-      <div className="text-text-secondary">
-        No snapshot imported yet.{' '}
-        <a href="/import" className="text-accent hover:underline">
-          Import one
-        </a>
-        .
-      </div>
+      <>
+        <PageHeading overline="Roster" title="Players" />
+        <EmptyState
+          title="No snapshot loaded"
+          description="Import a BBGM export to populate the player database."
+          cta={{ href: '/import', label: 'Import league export' }}
+        />
+      </>
     );
   }
   const rows = getPlayersForSnapshot(sid);
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Players</h1>
-        <p className="text-sm text-text-secondary">
-          Latest snapshot &middot; {rows.length} players
-        </p>
-      </header>
+    <>
+      <PageHeading
+        overline="Roster"
+        title="Players"
+        subtitle={`${rows.length} players in the latest snapshot. Sort by true value to find the real talent.`}
+      />
       <PlayersTable rows={rows} />
-    </div>
+    </>
   );
 }

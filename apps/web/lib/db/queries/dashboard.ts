@@ -6,17 +6,19 @@ import {
   playerValue,
   teams,
 } from '../../ingest/schema';
-import { eq, desc, asc, sql, count } from 'drizzle-orm';
+import { and, eq, gte, desc, sql, count } from 'drizzle-orm';
 
 export interface PlayerSnippet {
   id: number;
+  bbgmPid: number;
   name: string;
   pos: string;
   age: number;
   teamAbbr: string | null;
   ovr: number;
   trueValue: number;
-  delta: number;
+  contractAmount: number;
+  valuePerMillion: number;
 }
 
 export interface DashboardData {
@@ -27,7 +29,8 @@ export interface DashboardData {
     playerCount: number;
     teamCount: number;
   } | null;
-  topMispricings: { positive: PlayerSnippet[]; negative: PlayerSnippet[] };
+  topByTrueValue: PlayerSnippet[];
+  topUnderpriced: PlayerSnippet[];
   recentImports: {
     id: number;
     season: number;
@@ -54,7 +57,8 @@ export function getDashboardData(): DashboardData {
   if (!latestSnapshotRow) {
     return {
       latestSnapshot: null,
-      topMispricings: { positive: [], negative: [] },
+      topByTrueValue: [],
+      topUnderpriced: [],
       recentImports: [],
     };
   }
@@ -64,7 +68,7 @@ export function getDashboardData(): DashboardData {
   const playerCountRow = db
     .select({ cnt: count(players.id) })
     .from(players)
-    .where(eq(players.snapshotId, snapshotId))
+    .where(and(eq(players.snapshotId, snapshotId), gte(players.tid, 0)))
     .get();
 
   const teamCountRow = db
@@ -79,12 +83,14 @@ export function getDashboardData(): DashboardData {
   const playerRows = db
     .select({
       id: players.id,
+      bbgmPid: players.bbgmPid,
       name: players.name,
       pos: players.pos,
       age: players.age,
       teamAbbr: teams.abbrev,
       ovr: playerRatings.ovr,
       trueValue: playerValue.trueValue,
+      contractAmount: players.contractAmount,
     })
     .from(players)
     .innerJoin(playerRatings, eq(playerRatings.playerId, players.id))
@@ -93,28 +99,36 @@ export function getDashboardData(): DashboardData {
       teams,
       sql`${teams.snapshotId} = ${players.snapshotId} AND ${teams.bbgmTid} = ${players.tid}`
     )
-    .where(eq(players.snapshotId, snapshotId))
+    .where(and(eq(players.snapshotId, snapshotId), gte(players.tid, 0)))
     .all();
 
-  const withDelta = playerRows
-    .map((r) => ({
-      id: r.id,
-      name: r.name,
-      pos: r.pos,
-      age: r.age,
-      teamAbbr: r.teamAbbr ?? null,
-      ovr: r.ovr ?? 0,
-      trueValue: r.trueValue ?? 0,
-      delta: (r.trueValue ?? 0) - (r.ovr ?? 0),
-    }))
-    .filter((r) => r.trueValue != null);
+  const snippets: PlayerSnippet[] = playerRows
+    .filter((r) => r.trueValue != null)
+    .map((r) => {
+      const contract = r.contractAmount ?? 0;
+      const tv = r.trueValue ?? 0;
+      const valuePerMillion = contract > 0 ? tv / (contract / 1_000_000) : 0;
+      return {
+        id: r.id,
+        bbgmPid: r.bbgmPid,
+        name: r.name,
+        pos: r.pos,
+        age: r.age,
+        teamAbbr: r.teamAbbr ?? null,
+        ovr: r.ovr ?? 0,
+        trueValue: tv,
+        contractAmount: contract,
+        valuePerMillion,
+      };
+    });
 
-  const positive = [...withDelta]
-    .sort((a, b) => b.delta - a.delta)
+  const topByTrueValue = [...snippets]
+    .sort((a, b) => b.trueValue - a.trueValue)
     .slice(0, 10);
 
-  const negative = [...withDelta]
-    .sort((a, b) => a.delta - b.delta)
+  const topUnderpriced = [...snippets]
+    .filter((p) => p.contractAmount >= 1_000_000)
+    .sort((a, b) => b.valuePerMillion - a.valuePerMillion)
     .slice(0, 10);
 
   const recentRows = db
@@ -137,7 +151,8 @@ export function getDashboardData(): DashboardData {
       playerCount,
       teamCount,
     },
-    topMispricings: { positive, negative },
+    topByTrueValue,
+    topUnderpriced,
     recentImports: recentRows.map((r) => ({
       id: r.id,
       season: r.season,

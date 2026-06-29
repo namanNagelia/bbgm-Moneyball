@@ -10,13 +10,7 @@ import {
   ResponsiveContainer,
   Label,
 } from 'recharts';
-
-const COLORS = {
-  accent: '#4f8ef7',
-  textSecondary: '#9090a8',
-  border: '#2a2a35',
-  surface: '#18181f',
-} as const;
+import { CHART_COLORS, CHART_GRID } from './colors';
 
 export interface ScatterPoint {
   x: number;
@@ -39,53 +33,65 @@ export function ScatterValue({
 }: ScatterValueProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <ScatterChart margin={{ top: 16, right: 24, left: 16, bottom: 32 }}>
-        <CartesianGrid stroke={`${COLORS.border}66`} strokeDasharray="3 3" />
+      <ScatterChart margin={{ top: 16, right: 24, left: 32, bottom: 36 }}>
+        <CartesianGrid stroke={CHART_GRID} strokeDasharray="2 4" />
         <XAxis
           type="number"
           dataKey="x"
           name={xLabel}
-          tick={{ fill: COLORS.textSecondary, fontSize: 11 }}
-          axisLine={{ stroke: COLORS.border }}
+          tick={{ fill: CHART_COLORS.textTertiary, fontSize: 10 }}
+          axisLine={{ stroke: CHART_COLORS.border }}
           tickLine={false}
         >
           <Label
             value={xLabel}
             position="insideBottom"
-            offset={-20}
-            style={{ fill: COLORS.textSecondary, fontSize: 11 }}
+            offset={-24}
+            style={{
+              fill: CHART_COLORS.textSecondary,
+              fontSize: 10,
+              textTransform: 'uppercase',
+              letterSpacing: '0.18em',
+            }}
           />
         </XAxis>
         <YAxis
           type="number"
           dataKey="y"
           name={yLabel}
-          tick={{ fill: COLORS.textSecondary, fontSize: 11 }}
-          axisLine={{ stroke: COLORS.border }}
+          tick={{ fill: CHART_COLORS.textTertiary, fontSize: 10 }}
+          axisLine={{ stroke: CHART_COLORS.border }}
           tickLine={false}
         >
           <Label
             value={yLabel}
             angle={-90}
             position="insideLeft"
-            offset={10}
-            style={{ fill: COLORS.textSecondary, fontSize: 11 }}
+            offset={-2}
+            style={{
+              fill: CHART_COLORS.textSecondary,
+              fontSize: 10,
+              textTransform: 'uppercase',
+              letterSpacing: '0.18em',
+            }}
           />
         </YAxis>
         <Tooltip
-          cursor={{ strokeDasharray: '3 3', stroke: COLORS.border }}
+          cursor={{ strokeDasharray: '2 4', stroke: CHART_COLORS.borderBright }}
           contentStyle={{
-            backgroundColor: COLORS.surface,
-            border: `1px solid ${COLORS.border}`,
-            borderRadius: 6,
-            color: COLORS.textSecondary,
-            fontSize: 12,
+            backgroundColor: CHART_COLORS.surface2,
+            border: `1px solid ${CHART_COLORS.borderBright}`,
+            color: CHART_COLORS.textPrimary,
+            fontSize: 11,
           }}
+          labelStyle={{ color: CHART_COLORS.cyan }}
         />
         <Scatter
           data={data}
-          fill={COLORS.accent}
-          fillOpacity={0.8}
+          fill={CHART_COLORS.cyan}
+          fillOpacity={0.7}
+          stroke={CHART_COLORS.cyanBright}
+          strokeWidth={1}
           shape="circle"
         />
       </ScatterChart>

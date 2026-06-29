@@ -1,6 +1,20 @@
-"use client";
+'use client';
 
-import { useState, useRef, useCallback, type DragEvent, type ChangeEvent } from "react";
+import {
+  useState,
+  useRef,
+  useCallback,
+  type DragEvent,
+  type ChangeEvent,
+} from 'react';
+import Link from 'next/link';
+import {
+  PageHeading,
+  Card,
+  CardBody,
+  StatBlock,
+  Button,
+} from '@/components/ui';
 
 interface SnapshotCounts {
   teams: number;
@@ -17,26 +31,31 @@ interface SnapshotSummary {
   counts: SnapshotCounts;
 }
 
-type DerivedStatus = "ready" | "failed" | "skipped";
+type DerivedStatus = 'ready' | 'failed' | 'skipped';
 
 type ImportState =
-  | { status: "idle" }
-  | { status: "loading" }
-  | { status: "success"; summary: SnapshotSummary; derived: DerivedStatus; derivedError?: string }
-  | { status: "error"; message: string };
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | {
+      status: 'success';
+      summary: SnapshotSummary;
+      derived: DerivedStatus;
+      derivedError?: string;
+    }
+  | { status: 'error'; message: string };
 
 export default function ImportPage() {
-  const [state, setState] = useState<ImportState>({ status: "idle" });
+  const [state, setState] = useState<ImportState>({ status: 'idle' });
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const reset = useCallback(() => {
-    setState({ status: "idle" });
+    setState({ status: 'idle' });
     setSelectedFile(null);
-    setUrl("");
+    setUrl('');
     setDragActive(false);
   }, []);
 
@@ -59,7 +78,7 @@ export default function ImportPage() {
     const file = e.dataTransfer.files[0];
     if (file) {
       setSelectedFile(file);
-      setUrl("");
+      setUrl('');
     }
   }, []);
 
@@ -67,7 +86,7 @@ export default function ImportPage() {
     const file = e.target.files?.[0];
     if (file) {
       setSelectedFile(file);
-      setUrl("");
+      setUrl('');
     }
   }, []);
 
@@ -77,245 +96,279 @@ export default function ImportPage() {
   }, []);
 
   const canSubmit =
-    state.status !== "loading" && (selectedFile !== null || url.trim() !== "");
+    state.status !== 'loading' && (selectedFile !== null || url.trim() !== '');
 
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;
-    setState({ status: "loading" });
+    setState({ status: 'loading' });
 
     try {
       let response: Response;
-
       if (selectedFile) {
         const formData = new FormData();
-        formData.append("file", selectedFile);
-        response = await fetch("/api/import", {
-          method: "POST",
-          body: formData,
-        });
+        formData.append('file', selectedFile);
+        response = await fetch('/api/import', { method: 'POST', body: formData });
       } else {
-        response = await fetch("/api/import", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+        response = await fetch('/api/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url: url.trim() }),
         });
       }
 
       const data = (await response.json()) as
-        | { ok: true; summary: SnapshotSummary; derived: DerivedStatus; derivedError?: string }
+        | {
+            ok: true;
+            summary: SnapshotSummary;
+            derived: DerivedStatus;
+            derivedError?: string;
+          }
         | { ok: false; error: string };
 
       if (data.ok) {
         setState({
-          status: "success",
+          status: 'success',
           summary: data.summary,
           derived: data.derived,
           derivedError: data.derivedError,
         });
       } else {
-        setState({ status: "error", message: data.error });
+        setState({ status: 'error', message: data.error });
       }
     } catch (err) {
       setState({
-        status: "error",
-        message: err instanceof Error ? err.message : "An unexpected error occurred.",
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Unexpected error.',
       });
     }
   }, [canSubmit, selectedFile, url]);
 
-  if (state.status === "success") {
+  if (state.status === 'success') {
     const { summary, derived, derivedError } = state;
+    const counts: [string, number][] = [
+      ['Teams', summary.counts.teams],
+      ['Players', summary.counts.players],
+      ['Rostered', summary.counts.activePlayers],
+      ['Free agents', summary.counts.freeAgents],
+      ['Prospects', summary.counts.draftProspects],
+      ['Picks', summary.counts.draftPicks],
+    ];
+
     return (
-      <main className="min-h-screen bg-background flex flex-col items-center justify-center p-8">
-        <div className="w-full max-w-lg rounded-xl border border-border bg-surface p-8 space-y-6">
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold text-text-primary">Import complete</h2>
-            <p className="text-sm text-text-secondary">
-              Snapshot #{summary.snapshotId} — Season {summary.season}
-            </p>
-          </div>
+      <>
+        <PageHeading
+          overline={`Snapshot #${summary.snapshotId}`}
+          title="Import complete"
+          subtitle={`Season ${summary.season} loaded into the database.`}
+        />
 
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-            {(
-              [
-                ["Teams", summary.counts.teams],
-                ["Players (total)", summary.counts.players],
-                ["Rostered players", summary.counts.activePlayers],
-                ["Free agents", summary.counts.freeAgents],
-                ["Draft prospects", summary.counts.draftProspects],
-                ["Draft picks", summary.counts.draftPicks],
-              ] as [string, number][]
-            ).map(([label, value]) => (
-              <div key={label} className="space-y-0.5">
-                <dt className="text-xs text-text-secondary uppercase tracking-wider">{label}</dt>
-                <dd className="text-2xl font-bold text-text-primary">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {derived === "ready" && (
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-3">
-              <svg
-                className="h-4 w-4 flex-shrink-0 text-green-500"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                  clipRule="evenodd"
+        <div className="mx-auto max-w-3xl space-y-6">
+          <Card glow>
+            <div className="grid grid-cols-3 gap-6 px-6 py-6 sm:grid-cols-6">
+              {counts.map(([label, value]) => (
+                <StatBlock
+                  key={label}
+                  label={label}
+                  value={value}
+                  size="md"
+                  tone={label === 'Teams' ? 'cyan' : 'default'}
                 />
-              </svg>
-              <p className="text-sm text-text-primary">Values, archetypes &amp; projections computed.</p>
+              ))}
             </div>
-          )}
-          {derived === "failed" && (
-            <div className="rounded-lg border border-error-border bg-error-bg px-4 py-3 space-y-1">
-              <p className="text-sm font-medium text-error-text">
-                Snapshot saved, but derived data (values/archetypes/projections) failed to compute.
-              </p>
-              {derivedError && (
-                <p className="text-xs text-error-text opacity-80">{derivedError}. The sidecar may be down.</p>
-              )}
-            </div>
+          </Card>
+
+          {derived === 'ready' && (
+            <Card stripe="positive">
+              <CardBody className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex h-6 w-6 items-center justify-center border border-positive/40 text-positive"
+                >
+                  ✓
+                </span>
+                <div className="text-sm">
+                  <span className="font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-positive">
+                    Derived data ready
+                  </span>
+                  <p className="text-text-secondary">
+                    True values, archetypes, and draft projections computed.
+                  </p>
+                </div>
+              </CardBody>
+            </Card>
           )}
 
-          <button
-            onClick={reset}
-            className="w-full rounded-lg border border-border bg-background px-4 py-2 text-sm text-text-primary hover:border-accent hover:text-accent transition-colors cursor-pointer"
-          >
-            Import another
-          </button>
+          {derived === 'failed' && (
+            <Card stripe="negative">
+              <CardBody className="space-y-1">
+                <span className="font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-negative">
+                  Derived data failed
+                </span>
+                <p className="text-sm text-text-primary">
+                  Snapshot saved, but the sidecar didn&apos;t complete recompute.
+                </p>
+                {derivedError && (
+                  <p className="font-mono text-xs text-text-tertiary">
+                    {derivedError}
+                  </p>
+                )}
+                <p className="text-xs text-text-secondary">
+                  The sidecar may be down. Run <code className="font-mono text-cyan">make dev</code> and re-import.
+                </p>
+              </CardBody>
+            </Card>
+          )}
+
+          <div className="flex justify-between gap-3">
+            <Button variant="secondary" onClick={reset}>
+              Import another
+            </Button>
+            <Link
+              href="/"
+              className="inline-flex items-center border border-cyan/60 bg-cyan/10 px-5 py-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan transition-all hover:bg-cyan/20 hover:glow-cyan-subtle"
+            >
+              Go to dashboard →
+            </Link>
+          </div>
         </div>
-      </main>
+      </>
     );
   }
 
   return (
-    <main className="min-h-screen bg-background flex flex-col items-center justify-center p-8">
-      <div className="w-full max-w-lg space-y-8">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-text-primary">Import league export</h1>
-          <p className="text-sm text-text-secondary">
-            Upload a BBGM JSON export (plain or gzip) to create a new snapshot.
-          </p>
-        </div>
+    <>
+      <PageHeading
+        overline="Front office"
+        title="Import league export"
+        subtitle="Upload a BBGM JSON export (plain or gzip), or paste a Dropbox link. We&apos;ll snapshot it and compute derived analytics."
+      />
 
-        <div className="rounded-xl border border-border bg-surface p-6 space-y-6">
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Drop zone — click or drag a file here"
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click();
-            }}
-            className={[
-              "rounded-lg border-2 border-dashed px-6 py-12 text-center cursor-pointer transition-colors select-none",
-              dragActive
-                ? "border-accent bg-accent/5 text-accent"
-                : selectedFile
-                ? "border-accent/60 bg-accent/5 text-text-primary"
-                : "border-border text-text-secondary hover:border-text-secondary/60 hover:text-text-primary",
-            ].join(" ")}
-          >
-            {selectedFile ? (
-              <div className="space-y-1">
-                <p className="font-medium text-text-primary truncate">{selectedFile.name}</p>
-                <p className="text-xs text-text-secondary">
-                  {(selectedFile.size / 1024).toFixed(1)} KB — click to replace
+      <div className="mx-auto max-w-2xl">
+        <Card glow>
+          <CardBody className="space-y-6 px-6 py-6">
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Drop zone — click or drag a file here"
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ')
+                  fileInputRef.current?.click();
+              }}
+              className={[
+                'group relative cursor-pointer select-none border-2 border-dashed px-6 py-14 text-center transition-all',
+                dragActive
+                  ? 'border-cyan bg-cyan/10'
+                  : selectedFile
+                  ? 'border-cyan/60 bg-cyan/[0.04]'
+                  : 'border-border hover:border-border-bright hover:bg-surface-2/40',
+              ].join(' ')}
+            >
+              {selectedFile ? (
+                <div className="space-y-1">
+                  <p className="font-mono text-sm text-text-primary">
+                    {selectedFile.name}
+                  </p>
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-text-tertiary">
+                    {(selectedFile.size / 1024).toFixed(1)} KB — click to replace
+                  </p>
+                </div>
+              ) : dragActive ? (
+                <p className="font-display text-base font-semibold uppercase tracking-[0.18em] text-cyan">
+                  Release to upload
                 </p>
-              </div>
-            ) : dragActive ? (
-              <p className="text-sm font-medium">Release to upload</p>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-sm">Drag &amp; drop a .json or .json.gz file here</p>
-                <p className="text-xs">or click to browse</p>
-              </div>
-            )}
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,.gz"
-            onChange={handleFileChange}
-            className="hidden"
-            aria-hidden="true"
-          />
-
-          <div className="flex items-center gap-3">
-            <hr className="flex-1 border-border" />
-            <span className="text-xs text-text-secondary">or</span>
-            <hr className="flex-1 border-border" />
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="url-input" className="block text-sm text-text-secondary">
-              Paste a Dropbox or HTTPS link
-            </label>
-            <input
-              id="url-input"
-              type="url"
-              value={url}
-              onChange={handleUrlChange}
-              placeholder="https://www.dropbox.com/..."
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary placeholder-text-secondary/50 focus:border-accent focus:outline-none transition-colors"
-            />
-          </div>
-
-          {state.status === "error" && (
-            <div className="rounded-lg border border-error-border bg-error-bg px-4 py-3">
-              <p className="text-sm text-error-text">{state.message}</p>
+              ) : (
+                <div className="space-y-2">
+                  <p className="font-display text-[15px] font-semibold uppercase tracking-[0.18em] text-text-primary">
+                    Drop .json or .json.gz
+                  </p>
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-text-tertiary">
+                    Or click to browse
+                  </p>
+                </div>
+              )}
             </div>
-          )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.gz"
+              onChange={handleFileChange}
+              className="hidden"
+              aria-hidden="true"
+            />
 
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!canSubmit}
-            className={[
-              "w-full rounded-lg px-4 py-2.5 text-sm font-medium transition-colors",
-              canSubmit
-                ? "bg-accent text-white hover:bg-accent-hover cursor-pointer"
-                : "bg-surface border border-border text-text-secondary cursor-not-allowed opacity-50",
-            ].join(" ")}
-          >
-            {state.status === "loading" ? (
-              <span className="inline-flex items-center gap-2">
-                <svg
-                  className="animate-spin h-4 w-4 text-white"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"
-                  />
-                </svg>
-                Uploading and computing…
+            <div className="flex items-center gap-3">
+              <hr className="flex-1 border-border" />
+              <span className="font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-text-tertiary">
+                or
               </span>
-            ) : (
-              "Import"
+              <hr className="flex-1 border-border" />
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor="url-input"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-text-secondary"
+              >
+                Paste a Dropbox / HTTPS link
+              </label>
+              <input
+                id="url-input"
+                type="url"
+                value={url}
+                onChange={handleUrlChange}
+                placeholder="https://www.dropbox.com/..."
+                className="w-full border border-border bg-bg-deep px-3 py-2.5 font-mono text-sm text-text-primary placeholder:text-text-tertiary focus:border-cyan focus:outline-none transition-colors"
+              />
+            </div>
+
+            {state.status === 'error' && (
+              <div className="border border-error-border bg-error-bg px-4 py-3">
+                <p className="text-sm text-error-text">{state.message}</p>
+              </div>
             )}
-          </button>
-        </div>
+
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full"
+              onClick={handleSubmit}
+              disabled={!canSubmit}
+            >
+              {state.status === 'loading' ? (
+                <span className="inline-flex items-center gap-2">
+                  <svg
+                    className="h-4 w-4 animate-spin"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"
+                    />
+                  </svg>
+                  Uploading & computing
+                </span>
+              ) : (
+                'Begin import'
+              )}
+            </Button>
+          </CardBody>
+        </Card>
       </div>
-    </main>
+    </>
   );
 }

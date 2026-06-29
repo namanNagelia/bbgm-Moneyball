@@ -11,18 +11,18 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'border-cyan/70 bg-cyan/15 text-cyan hover:bg-cyan/25 hover:glow-cyan-subtle',
+    'border-accent bg-accent text-bg hover:bg-accent-bright hover:border-accent-bright',
   secondary:
-    'border-border-bright bg-surface-2 text-text-primary hover:border-cyan/40 hover:text-cyan',
+    'border-border bg-surface-2 text-text-primary hover:border-border-bright hover:bg-surface-3',
   ghost:
-    'border-transparent bg-transparent text-text-secondary hover:text-text-primary',
+    'border-transparent bg-transparent text-text-secondary hover:bg-surface-2 hover:text-text-primary',
   destructive:
-    'border-negative/40 bg-negative/10 text-negative hover:bg-negative/20',
+    'border-negative/30 bg-negative/10 text-negative hover:bg-negative/20',
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'px-3 py-1.5 text-[10px]',
-  md: 'px-5 py-2.5 text-[11px]',
+  sm: 'px-3 py-1.5 text-xs',
+  md: 'px-4 py-2 text-sm',
 };
 
 export function Button({
@@ -35,7 +35,7 @@ export function Button({
   return (
     <button
       className={[
-        'inline-flex items-center justify-center border font-display font-semibold uppercase tracking-[0.18em] transition-all disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center rounded-md border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         VARIANTS[variant],
         SIZES[size],
         className,

@@ -19,24 +19,18 @@ export function EmptyState({
   return (
     <div
       className={[
-        'relative flex flex-col items-center justify-center gap-3 border border-dashed border-border bg-surface/40 px-8 py-16 text-center',
+        'flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-surface/40 px-8 py-16 text-center',
         className,
       ].join(' ')}
     >
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan/40 to-transparent"
-      />
-      <h3 className="font-display text-2xl font-semibold uppercase tracking-[0.08em] text-text-primary">
-        {title}
-      </h3>
+      <h3 className="text-lg font-semibold text-text-primary">{title}</h3>
       {description && (
         <p className="max-w-md text-sm text-text-secondary">{description}</p>
       )}
       {cta && (
         <Link
           href={cta.href}
-          className="mt-4 inline-flex items-center border border-cyan/60 bg-cyan/10 px-5 py-2 font-display text-xs font-semibold uppercase tracking-[0.2em] text-cyan transition-all hover:bg-cyan/20 hover:glow-cyan-subtle"
+          className="mt-3 inline-flex items-center rounded-md border border-accent bg-accent px-4 py-2 text-sm font-medium text-bg transition-colors hover:bg-accent-bright"
         >
           {cta.label}
           <span aria-hidden="true" className="ml-2">

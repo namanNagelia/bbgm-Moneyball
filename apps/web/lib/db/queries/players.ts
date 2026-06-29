@@ -7,7 +7,7 @@ import {
   playerArchetype,
   teams,
 } from '../../ingest/schema';
-import { eq, desc, sql } from 'drizzle-orm';
+import { and, eq, gte, desc, sql } from 'drizzle-orm';
 
 export interface PlayerRow {
   id: number;
@@ -61,7 +61,7 @@ export function getPlayersForSnapshot(snapshotId: number): PlayerRow[] {
       teams,
       sql`${teams.snapshotId} = ${players.snapshotId} AND ${teams.bbgmTid} = ${players.tid}`
     )
-    .where(eq(players.snapshotId, snapshotId))
+    .where(and(eq(players.snapshotId, snapshotId), gte(players.tid, 0)))
     .all();
 
   return rows.map((r) => ({

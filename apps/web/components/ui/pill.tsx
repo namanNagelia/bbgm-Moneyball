@@ -16,23 +16,17 @@ interface PillProps {
 }
 
 const VARIANTS: Record<PillVariant, string> = {
-  default:
-    'border-border bg-surface-2/80 text-text-secondary',
-  cyan:
-    'border-cyan/40 bg-cyan/10 text-cyan',
-  amber:
-    'border-amber/40 bg-amber/10 text-amber',
-  positive:
-    'border-positive/30 bg-positive/10 text-positive',
-  negative:
-    'border-negative/30 bg-negative/10 text-negative',
-  outline:
-    'border-border-bright bg-transparent text-text-secondary',
+  default:  'border-border bg-surface-2 text-text-secondary',
+  cyan:     'border-accent/30 bg-accent/10 text-accent',
+  amber:    'border-amber/30 bg-amber/10 text-amber',
+  positive: 'border-positive/30 bg-positive/10 text-positive',
+  negative: 'border-negative/30 bg-negative/10 text-negative',
+  outline:  'border-border bg-transparent text-text-secondary',
 };
 
 const SIZES = {
-  xs: 'px-1.5 py-px text-[9px] tracking-[0.18em]',
-  sm: 'px-2 py-0.5 text-[10px] tracking-[0.18em]',
+  xs: 'px-1.5 py-0.5 text-[10px]',
+  sm: 'px-2 py-0.5 text-[11px]',
 } as const;
 
 export function Pill({
@@ -44,7 +38,7 @@ export function Pill({
   return (
     <span
       className={[
-        'inline-flex items-center justify-center border font-display font-semibold uppercase',
+        'inline-flex items-center justify-center rounded-md border font-medium',
         VARIANTS[variant],
         SIZES[size],
         className,

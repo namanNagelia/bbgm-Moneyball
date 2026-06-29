@@ -2,7 +2,9 @@ import {
   getAllPlayersForLatestSnapshot,
   getSavedLineups,
   getLatestSnapshotIdForLineups,
+  getUserTidForSnapshot,
 } from '@/lib/db/queries/lineups';
+import { getTeamsForLatestSnapshot } from '@/lib/db/queries/teams';
 import { LineupBuilder } from './lineup-builder';
 import { PageHeading, EmptyState } from '@/components/ui';
 
@@ -17,7 +19,7 @@ export default async function LineupsPage() {
         <PageHeading
           overline="Coaching"
           title="Lineup Builder"
-          subtitle="Build a 5-man lineup and score its synergy."
+          subtitle="Pick your team, then build a lineup or auto-generate the best one."
         />
         <EmptyState
           title="No snapshot loaded"
@@ -28,19 +30,32 @@ export default async function LineupsPage() {
     );
   }
 
-  const [options, saved] = await Promise.all([
+  const [options, saved, teams] = await Promise.all([
     getAllPlayersForLatestSnapshot(),
     getSavedLineups(snapshotId),
+    Promise.resolve(getTeamsForLatestSnapshot()),
   ]);
+  const userTid = getUserTidForSnapshot(snapshotId);
 
   return (
     <>
       <PageHeading
         overline="Coaching"
         title="Lineup Builder"
-        subtitle="Build a 5-man lineup and score its synergy."
+        subtitle="Pick your team, then build a 5-man lineup manually or auto-generate the best one by true value."
       />
-      <LineupBuilder options={options} saved={saved} snapshotId={snapshotId} />
+      <LineupBuilder
+        options={options}
+        saved={saved}
+        snapshotId={snapshotId}
+        teams={teams.map((t) => ({
+          tid: t.tid,
+          abbrev: t.abbrev,
+          name: t.name,
+          region: t.region,
+        }))}
+        userTid={userTid}
+      />
     </>
   );
 }
