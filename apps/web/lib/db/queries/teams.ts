@@ -6,6 +6,7 @@ import {
   playerValue,
   playerArchetype,
   playerNotes,
+  draftProjection,
   teams,
 } from '../../ingest/schema';
 import { eq, desc, sql } from 'drizzle-orm';
@@ -119,12 +120,15 @@ export function getTeamDetail(
       archetype: playerArchetype.primary,
       contractAmount: players.contractAmount,
       contractExp: players.contractExp,
+      peakTrueValue: draftProjection.projectedTrueValue,
+      peakAge: draftProjection.peakAge,
       notes: playerNotes.body,
     })
     .from(players)
     .leftJoin(playerRatings, eq(playerRatings.playerId, players.id))
     .leftJoin(playerValue, eq(playerValue.playerId, players.id))
     .leftJoin(playerArchetype, eq(playerArchetype.playerId, players.id))
+    .leftJoin(draftProjection, eq(draftProjection.playerId, players.id))
     .leftJoin(playerNotes, eq(playerNotes.playerId, players.id))
     .leftJoin(
       teams,
@@ -150,6 +154,8 @@ export function getTeamDetail(
     delta: r.trueValue != null && r.ovr != null ? r.trueValue - (r.ovr ?? 0) : null,
     contractAmount: r.contractAmount ?? null,
     contractExp: r.contractExp ?? null,
+    peakTrueValue: r.peakTrueValue ?? null,
+    peakAge: r.peakAge ?? null,
   }));
 
   const archetypeMap = new Map<string, number>();

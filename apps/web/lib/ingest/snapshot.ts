@@ -185,7 +185,10 @@ export function writeSnapshot(
         bornYear: intOr(bornYear, currentSeason - 25),
         contractAmount: p.contract?.amount ?? 0,
         contractExp: intOr(p.contract?.exp, currentSeason),
-        draftYear: intOr(p.draft?.year, bornYear + 19),
+        draftYear: intOr(
+          p.draft?.year,
+          p.tid === -2 ? currentSeason : bornYear + 19,
+        ),
         jerseyNumber,
         injuryJson:
           p.injury && p.injury.type

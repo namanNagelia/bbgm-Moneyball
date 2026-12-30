@@ -32,7 +32,12 @@ export default async function DraftPage({ searchParams }: Props) {
   }
 
   const draftYears = await getDraftYears(sid);
-  const selectedYear = params.year ? parseInt(params.year, 10) : undefined;
+  const defaultYear = draftYears[0];
+  const requestedYear = params.year ? parseInt(params.year, 10) : undefined;
+  const selectedYear =
+    requestedYear === 0
+      ? undefined
+      : (requestedYear ?? defaultYear);
   const prospects = await getDraftProspects(sid, selectedYear);
 
   const yearLabel = selectedYear ? `Class of ${selectedYear}` : 'All prospects';
@@ -55,15 +60,16 @@ export default async function DraftPage({ searchParams }: Props) {
               <select
                 id="year-select"
                 name="year"
-                defaultValue={selectedYear ?? ''}
+                defaultValue={selectedYear ?? '0'}
                 className="rounded-md border border-border bg-bg-deep px-3 py-1.5 text-sm text-text-primary focus:border-accent focus:outline-none"
               >
-                <option value="">All years</option>
                 {draftYears.map((y) => (
                   <option key={y} value={String(y)}>
                     {y}
+                    {y === defaultYear ? ' (this year)' : ''}
                   </option>
                 ))}
+                <option value="0">All years</option>
               </select>
               <Button type="submit" variant="secondary" size="sm">
                 Apply

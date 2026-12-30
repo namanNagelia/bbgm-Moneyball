@@ -12,6 +12,7 @@ import {
   TD,
   PositionPill,
   Pill,
+  InfoTooltip,
 } from '@/components/ui';
 
 type SortKey =
@@ -21,7 +22,8 @@ type SortKey =
   | 'teamAbbr'
   | 'archetype'
   | 'ovr'
-  | 'trueValue';
+  | 'trueValue'
+  | 'peakTrueValue';
 type SortDir = 'asc' | 'desc';
 
 interface Props {
@@ -99,6 +101,7 @@ export function PlayersTable({ rows }: Props) {
         archetype: a.archetype,
         ovr: a.ovr,
         trueValue: a.trueValue,
+        peakTrueValue: a.peakTrueValue,
       };
       const mapB: Record<SortKey, string | number | null> = {
         name: b.name,
@@ -108,6 +111,7 @@ export function PlayersTable({ rows }: Props) {
         archetype: b.archetype,
         ovr: b.ovr,
         trueValue: b.trueValue,
+        peakTrueValue: b.peakTrueValue,
       };
       const av = map[sortKey];
       const bv = mapB[sortKey];
@@ -206,12 +210,29 @@ export function PlayersTable({ rows }: Props) {
             {sortable('archetype', 'Archetype')}
             {sortable('ovr', 'OVR', 'right')}
             {sortable('trueValue', 'TV', 'right')}
+            <TH
+              align="right"
+              onClick={() => handleSort('peakTrueValue')}
+              className="cursor-pointer select-none hover:text-accent"
+            >
+              <span className="inline-flex items-center gap-1">
+                Peak TV
+                <InfoTooltip>
+                  Sim-projected peak True Value using BBGM&apos;s dev curves
+                  from <code>developSeason.basketball.ts</code>. Only computed
+                  for players under age 24 (past that, no meaningful growth
+                  window). &mdash; for older players. Deterministic (BBGM&apos;s
+                  random noise is dropped); real outcomes vary ±3 TV.
+                </InfoTooltip>
+              </span>
+              <SortIndicator col="peakTrueValue" />
+            </TH>
           </TR>
         </THead>
         <TBody>
           {sorted.length === 0 ? (
             <TR>
-              <TD colSpan={7} align="center" className="py-10 text-text-secondary">
+              <TD colSpan={8} align="center" className="py-10 text-text-secondary">
                 No players match the current filters.
               </TD>
             </TR>
@@ -249,6 +270,20 @@ export function PlayersTable({ rows }: Props) {
                 <TD align="right" mono className="text-text-secondary">{row.ovr}</TD>
                 <TD align="right" mono className="text-text-primary">
                   {fmt(row.trueValue)}
+                </TD>
+                <TD align="right" mono>
+                  {row.peakTrueValue != null ? (
+                    <span className="text-accent">
+                      {row.peakTrueValue.toFixed(1)}
+                      {row.peakAge != null && (
+                        <span className="ml-1 text-[10px] text-text-tertiary">
+                          @{row.peakAge}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-text-tertiary">—</span>
+                  )}
                 </TD>
               </TR>
             ))

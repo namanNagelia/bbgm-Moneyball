@@ -210,7 +210,7 @@ def test_coaching_effect_amplifies_growth():
     )
 
 
-def test_endpoint_only_processes_draft_prospects(tmp_path, monkeypatch):
+def test_endpoint_projects_young_players_regardless_of_tid(tmp_path, monkeypatch):
     db_path = _make_test_db(tmp_path, draft_prospects=2, active_players=2)
     monkeypatch.setenv("BBGM_DB_PATH", db_path)
 

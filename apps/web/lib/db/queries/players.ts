@@ -5,6 +5,7 @@ import {
   playerRatings,
   playerValue,
   playerArchetype,
+  draftProjection,
   teams,
 } from '../../ingest/schema';
 import { and, eq, gte, desc, sql } from 'drizzle-orm';
@@ -23,6 +24,8 @@ export interface PlayerRow {
   delta: number | null;
   contractAmount: number | null;
   contractExp: number | null;
+  peakTrueValue: number | null;
+  peakAge: number | null;
 }
 
 export function getLatestSnapshotId(): number | null {
@@ -52,11 +55,14 @@ export function getPlayersForSnapshot(snapshotId: number): PlayerRow[] {
       archetype: playerArchetype.primary,
       contractAmount: players.contractAmount,
       contractExp: players.contractExp,
+      peakTrueValue: draftProjection.projectedTrueValue,
+      peakAge: draftProjection.peakAge,
     })
     .from(players)
     .leftJoin(playerRatings, eq(playerRatings.playerId, players.id))
     .leftJoin(playerValue, eq(playerValue.playerId, players.id))
     .leftJoin(playerArchetype, eq(playerArchetype.playerId, players.id))
+    .leftJoin(draftProjection, eq(draftProjection.playerId, players.id))
     .leftJoin(
       teams,
       sql`${teams.snapshotId} = ${players.snapshotId} AND ${teams.bbgmTid} = ${players.tid}`

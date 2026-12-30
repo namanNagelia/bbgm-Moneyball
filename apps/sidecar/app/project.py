@@ -235,6 +235,9 @@ def project_player(
     )
 
 
+YOUNG_PLAYER_AGE_CUTOFF = 24
+
+
 @router.post("/draft")
 def project_draft_endpoint(snapshot_id: int) -> dict:
     conn = connect()
@@ -248,9 +251,9 @@ def project_draft_endpoint(snapshot_id: int) -> dict:
                    r.hgt, r.stre, r.spd, r.jmp, r.endu, r.ins, r.dnk, r.ft, r.fg, r.tp,
                    r.oiq, r.diq, r.drb, r.pss, r.reb, r.ovr, r.pot, r.fuzz
             FROM players p JOIN player_ratings r ON r.player_id = p.id
-            WHERE p.snapshot_id = ? AND p.tid = -2
+            WHERE p.snapshot_id = ? AND p.age < ?
             """,
-            (snapshot_id,),
+            (snapshot_id, YOUNG_PLAYER_AGE_CUTOFF),
         ).fetchall()
 
         if not rows:

@@ -20,6 +20,7 @@ import {
   TD,
   Delta,
   SectionHeading,
+  InfoTooltip,
 } from '@/components/ui';
 import {
   DraftedToggle,
@@ -72,9 +73,108 @@ interface Props {
   prospects: DraftProspect[];
 }
 
+type SortKey =
+  | 'draftScore'
+  | 'name'
+  | 'pos'
+  | 'age'
+  | 'ovr'
+  | 'pot'
+  | 'currentTv'
+  | 'projPeak'
+  | 'peakAge'
+  | 'upside';
+
+type SortDir = 'asc' | 'desc';
+
+function buildScoreOf(ratings: Record<string, number>): number {
+  const hgt  = ratings.hgt  ?? 0;
+  const stre = ratings.stre ?? 0;
+  const spd  = ratings.spd  ?? 0;
+  const jmp  = ratings.jmp  ?? 0;
+  const oiq  = ratings.oiq  ?? 0;
+  const diq  = ratings.diq  ?? 0;
+  return (
+    0.30 * hgt +
+    0.20 * stre +
+    0.15 * spd +
+    0.10 * jmp +
+    0.125 * oiq +
+    0.125 * diq
+  );
+}
+
+function draftScoreOf(p: DraftProspect): number | null {
+  const peak = p.projectedPeakTrueValue ?? p.currentTrueValue;
+  const current = p.currentTrueValue ?? p.projectedPeakTrueValue;
+  if (peak == null || current == null) return null;
+
+  const build = buildScoreOf(p.currentRatings);
+  const buildBonus = 0.10 * Math.max(0, build - 55);
+
+  const upside = peak - current;
+  const upsideBonus =
+    0.55 * Math.max(0, 22 - p.age) + 0.20 * Math.max(0, upside - 4);
+
+  const hgt = p.currentRatings.hgt ?? 0;
+  const heightBonus = 0.04 * Math.max(0, hgt - 45);
+
+  const drb = p.currentRatings.drb ?? 0;
+  const pss = p.currentRatings.pss ?? 0;
+  const oiq = p.currentRatings.oiq ?? 0;
+  const currentPassingComposite = (0.4 * drb + 1.0 * pss + 0.5 * oiq) / 1.9;
+  const gravityBonus = 0.10 * Math.max(0, currentPassingComposite - 60);
+
+  const readinessBonus = 0.10 * Math.max(0, current - 18);
+
+  return (
+    0.65 * peak +
+    0.35 * current +
+    buildBonus +
+    upsideBonus +
+    heightBonus +
+    gravityBonus +
+    readinessBonus
+  );
+}
+
+function sortValue(p: DraftProspect, key: SortKey): number | string | null {
+  switch (key) {
+    case 'draftScore': return draftScoreOf(p);
+    case 'name':       return p.name;
+    case 'pos':        return p.pos;
+    case 'age':        return p.age;
+    case 'ovr':        return p.currentOvr;
+    case 'pot':        return p.currentPot;
+    case 'currentTv':  return p.currentTrueValue;
+    case 'projPeak':   return p.projectedPeakTrueValue;
+    case 'peakAge':    return p.projectedPeakAge;
+    case 'upside':
+      return p.projectedPeakTrueValue != null && p.currentTrueValue != null
+        ? p.projectedPeakTrueValue - p.currentTrueValue
+        : null;
+  }
+}
+
+function compareBy(a: DraftProspect, b: DraftProspect, key: SortKey, dir: SortDir): number {
+  const av = sortValue(a, key);
+  const bv = sortValue(b, key);
+  if (av == null && bv == null) return 0;
+  if (av == null) return 1;
+  if (bv == null) return -1;
+  if (typeof av === 'string' && typeof bv === 'string') {
+    const cmp = av.localeCompare(bv);
+    return dir === 'asc' ? cmp : -cmp;
+  }
+  const cmp = (av as number) - (bv as number);
+  return dir === 'asc' ? cmp : -cmp;
+}
+
 export function DraftBoard({ snapshotId, prospects }: Props) {
   const [draftedMap, setDraftedMap] = useState<Record<number, boolean>>({});
   const [hideDrafted, setHideDrafted] = useState(false);
+  const [sortKey, setSortKey] = useState<SortKey>('draftScore');
+  const [sortDir, setSortDir] = useState<SortDir>('desc');
 
   useEffect(() => {
     const initial: Record<number, boolean> = {};
@@ -83,6 +183,15 @@ export function DraftBoard({ snapshotId, prospects }: Props) {
     }
     setDraftedMap(initial);
   }, [snapshotId, prospects]);
+
+  function handleSort(key: SortKey) {
+    if (key === sortKey) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('desc');
+    }
+  }
 
   function handleToggle(playerId: number, drafted: boolean) {
     setDraftedMap((prev) => ({ ...prev, [playerId]: drafted }));
@@ -103,9 +212,28 @@ export function DraftBoard({ snapshotId, prospects }: Props) {
   }
 
   const draftedCount = Object.values(draftedMap).filter(Boolean).length;
-  const visible = hideDrafted
+  const filtered = hideDrafted
     ? prospects.filter((p) => !draftedMap[p.id])
     : prospects;
+  const visible = [...filtered].sort((a, b) => compareBy(a, b, sortKey, sortDir));
+
+  function SortIndicator({ col }: { col: SortKey }) {
+    if (col !== sortKey) return <span className="ml-1 text-text-tertiary">↕</span>;
+    return <span className="ml-1 text-accent">{sortDir === 'asc' ? '↑' : '↓'}</span>;
+  }
+
+  function sortable(col: SortKey, label: React.ReactNode, align: 'left' | 'right' | 'center' = 'left') {
+    return (
+      <TH
+        align={align}
+        onClick={() => handleSort(col)}
+        className="cursor-pointer select-none hover:text-accent"
+      >
+        {label}
+        <SortIndicator col={col} />
+      </TH>
+    );
+  }
 
   return (
     <section>
@@ -142,13 +270,97 @@ export function DraftBoard({ snapshotId, prospects }: Props) {
         <THead>
           <TR>
             <TH>#</TH>
-            <TH>Name</TH>
-            <TH align="center">Pos</TH>
-            <TH align="right">Age</TH>
-            <TH align="right">True Value</TH>
-            <TH align="right">Proj Peak</TH>
-            <TH align="right">Peak Age</TH>
-            <TH align="right">Upside</TH>
+            {sortable('name', 'Name')}
+            {sortable('pos', 'Pos', 'center')}
+            {sortable('age', 'Age', 'right')}
+            {sortable(
+              'ovr',
+              <span className="inline-flex items-center gap-1">
+                OVR
+                <InfoTooltip>
+                  BBGM&apos;s current overall rating (0–100). The label the
+                  game displays. Not the primary draft signal here.
+                </InfoTooltip>
+              </span>,
+              'right',
+            )}
+            {sortable(
+              'pot',
+              <span className="inline-flex items-center gap-1">
+                POT
+                <InfoTooltip>
+                  BBGM&apos;s potential estimate (0–100). Rough formula:
+                  <code> ~72 − 2.3·age + 0.83·ovr</code> plus noise. Peak OVR
+                  the sim thinks they might reach — but this ignores what
+                  actually drives sim production.
+                </InfoTooltip>
+              </span>,
+              'right',
+            )}
+            {sortable(
+              'currentTv',
+              <span className="inline-flex items-center gap-1">
+                True Value
+                <InfoTooltip>
+                  Sim-aware value TODAY. Points produced per 100 possessions
+                  from the composite ratings the simulator actually consumes.
+                </InfoTooltip>
+              </span>,
+              'right',
+            )}
+            {sortable(
+              'projPeak',
+              <span className="inline-flex items-center gap-1">
+                Proj Peak
+                <InfoTooltip>
+                  Peak True Value across age 19–38, projecting ratings forward
+                  with BBGM&apos;s actual dev curves. This is the default sort
+                  because it&apos;s the best sim-based prediction of what this
+                  prospect will be worth at their best.
+                </InfoTooltip>
+              </span>,
+              'right',
+            )}
+            {sortable('peakAge', 'Peak Age', 'right')}
+            {sortable(
+              'upside',
+              <span className="inline-flex items-center gap-1">
+                Upside
+                <InfoTooltip>
+                  Proj Peak &minus; Current True Value. How much better than
+                  today they can get.
+                </InfoTooltip>
+              </span>,
+              'right',
+            )}
+            {sortable(
+              'draftScore',
+              <span className="inline-flex items-center gap-1">
+                Score
+                <InfoTooltip>
+                  <strong>Base:</strong> 0.65 &times; Proj Peak + 0.35 &times;
+                  Current TV.<br />
+                  <strong>+ Build:</strong> 0.10 &times; max(0, build &minus;
+                  55). Build = 0.30&middot;hgt + 0.20&middot;stre +
+                  0.15&middot;spd + 0.10&middot;jmp + 0.125&middot;(oiq+diq).<br />
+                  <strong>+ Upside variance:</strong> 0.55 &times; max(0, 22
+                  &minus; age) + 0.20 &times; max(0, upside &minus; 4). Raw
+                  young players get boom potential.<br />
+                  <strong>+ Height lock:</strong> 0.04 &times; max(0, hgt
+                  &minus; 45). Height is permanent.<br />
+                  <strong>+ Skill gravity:</strong> 0.10 &times; max(0,
+                  currentPassingComposite &minus; 60). Composite =
+                  0.4&middot;drb + 1.0&middot;pss + 0.5&middot;oiq at CURRENT
+                  ratings. Raw prospects with elite handles but weak IQ
+                  don&apos;t get credit for orchestration they haven&apos;t
+                  proven.<br />
+                  <strong>+ Readiness:</strong> 0.10 &times; max(0, current
+                  TV &minus; 18). Rewards prospects already producing at a
+                  rotation level. BBGM POT excluded.
+                </InfoTooltip>
+              </span>,
+              'right',
+            )}
             <TH align="center">Status</TH>
           </TR>
         </THead>
@@ -220,6 +432,12 @@ function ProspectRows({
           {prospect.age}
         </TD>
         <TD align="right" mono className="text-text-secondary">
+          {prospect.currentOvr}
+        </TD>
+        <TD align="right" mono className="text-text-secondary">
+          {prospect.currentPot}
+        </TD>
+        <TD align="right" mono className="text-text-secondary">
           {prospect.currentTrueValue != null
             ? prospect.currentTrueValue.toFixed(1)
             : '—'}
@@ -235,6 +453,12 @@ function ProspectRows({
         <TD align="right">
           <Delta value={upside} />
         </TD>
+        <TD align="right" mono className="font-semibold text-accent">
+          {(() => {
+            const s = draftScoreOf(prospect);
+            return s != null ? s.toFixed(1) : '—';
+          })()}
+        </TD>
         <TD align="center">
           <DraftedToggle
             snapshotId={snapshotId}
@@ -245,7 +469,7 @@ function ProspectRows({
       </TR>
 
       <TR className={drafted ? 'opacity-50' : ''}>
-        <TD colSpan={9} className="p-0">
+        <TD colSpan={12} className="p-0">
           <details className="group">
             <summary className="flex cursor-pointer list-none select-none items-center gap-2 px-3 py-2 transition-colors hover:bg-surface-2/40">
               <span className="text-xs text-text-tertiary transition-transform duration-150 group-open:rotate-90">
